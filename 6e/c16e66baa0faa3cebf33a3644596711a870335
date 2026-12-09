@@ -1,0 +1,41 @@
+public/fonts/OFL.txt
+  s_004cf105881a33::t_f7b2df65981ab8 1-93
+views/home.ejs
+  s_004cf105881a33::t_a5888232636d34 2,82,96,116-118
+index.js
+  s_004cf105881a33::t_a5888232636d34 19-21,103
+views/graph.ejs
+  s_004cf105881a33::t_a5888232636d34 2,62-67,69-72,104-109,119-120,211,215,502-506,512-515,518-519,537,544-545,559-560,566-567,582-583,591-592,596-599,623,648,650,653-654,661-662,666-667,670-671,677-678
+  s_004cf105881a33::t_b3c5b775028e18 679
+Dockerfile
+  s_004cf105881a33::t_a5888232636d34 17
+views/stations.ejs
+  s_004cf105881a33::t_a5888232636d34 2,55,65
+tests/helpers.test.js
+  s_004cf105881a33::t_a5888232636d34 418-427
+README.md
+  s_004cf105881a33::t_7cb42d35ab25ff 3,5,7,9,11,13-17,19,21,23,25-30,32,34,36,38,41,44,46,52,59,62-64,67,69-72,74,76-79,81,83-85,88,90-97,103
+  s_004cf105881a33::t_1bb5d4d147d7df 104
+views/station.ejs
+  s_004cf105881a33::t_a5888232636d34 2,19,96-101,104,117-118
+views/base-style.ejs
+  s_004cf105881a33::t_a5888232636d34 1-23,26-64,68,78
+package.json
+  s_004cf105881a33::t_c6b49c19c66135 4,8-10,12-15,18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6ec16e66baa0faa3cebf33a3644596711a870335",
+  "prompts": {},
+  "sessions": {
+    "s_004cf105881a33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7655aa54-8431-4380-b4e9-7675e58a1984",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
