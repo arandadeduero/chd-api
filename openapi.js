@@ -152,6 +152,49 @@ export const openapiSpec = {
                 },
             },
         },
+        '/station/aforo/{id}/now': {
+            get: {
+                tags: ['Estaciones'],
+                summary: 'Lecturas actuales de una estación, con su nivel de aviso',
+                description: 'Último valor de cada medición y el nivel de aviso que le corresponde según sus umbrales. Pensado para alertas: `level` de la estación es el peor de sus mediciones. Se omiten los sensores sin lectura reciente.',
+                parameters: [stationIdParam],
+                responses: {
+                    200: {
+                        description: 'Lecturas actuales.',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    properties: {
+                                        stationId: { type: 'string', example: 'EC211' },
+                                        name: { type: 'string', example: 'Aranda de Duero, 211' },
+                                        tipo: { type: 'string', example: 'Calidad del agua' },
+                                        updated: { type: 'string', format: 'date-time', nullable: true },
+                                        level: { type: 'string', enum: ['none', 'yellow', 'orange', 'red'] },
+                                        metrics: {
+                                            type: 'array',
+                                            items: {
+                                                type: 'object',
+                                                properties: {
+                                                    name: { type: 'string', example: 'Oxígeno disuelto' },
+                                                    slug: { type: 'string', example: 'oxigeno-disuelto' },
+                                                    value: { type: 'number', example: 9.5 },
+                                                    units: { type: 'string', example: 'ppm' },
+                                                    level: { type: 'string', enum: ['none', 'yellow', 'orange', 'red'] },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    400: errorResponse('Identificador de estación inválido.'),
+                    404: errorResponse('La estación no existe.'),
+                    500: errorResponse('SIRCA no respondió a tiempo.'),
+                },
+            },
+        },
         '/station/aforo/{id}/{type}': {
             get: {
                 tags: ['Estaciones'],

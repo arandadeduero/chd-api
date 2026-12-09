@@ -193,6 +193,11 @@ app.get('/station/aforo/:id', async (req, res) => {
     res.json(await stationDetail(req.params.id));
 });
 
+// Before /:id/:type: "now" is not a measurement type.
+app.get('/station/aforo/:id/now', async (req, res) => {
+    res.json(await stationNow(req.params.id));
+});
+
 app.get('/station/aforo/:id/:type', async (req, res) => {
     res.json(await stationSeries(req.params.id, req.params.type));
 });

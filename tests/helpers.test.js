@@ -552,6 +552,24 @@ test.serial('the pages say what the kind of station and the measurement are', as
     }
 });
 
+test.serial('GET /station/aforo/:id/now returns the current readings with their alert level', async (t) => {
+    // Oxygen below its red low threshold (4.5 ppm). EC209: an id no other test caches.
+    const record = fixture('saica-EC211.json');
+    record.realtimeData.find((item) => item.name === 'Oxígeno disuelto').value = 4;
+    const stub = stubSirca({ '/api/saica/EC209': record });
+
+    try {
+        const res = await request(app).get('/station/aforo/EC209/now');
+        t.is(res.status, 200);
+        t.is(res.body.level, 'red');
+        t.is(res.body.metrics.length, 8);
+        t.like(res.body.metrics.find((metric) => metric.slug === 'oxigeno-disuelto'), { value: 4, units: 'ppm', level: 'red' });
+        t.is(res.body.metrics.find((metric) => metric.slug === 'ph').level, 'none');
+    } finally {
+        stub.restore();
+    }
+});
+
 test('GET /graph/:id returns 404 for an id of no known network', async (t) => {
     t.is((await request(app).get('/graph/ZZ001')).status, 404);
 });
