@@ -329,6 +329,13 @@
             <%= type.toUpperCase() %>
           </div>
         </div>
+        <% const network = networkAbout[stationId.slice(0, 2)]; %>
+        <% if (network || metricAbout[typeSlug]) { %>
+        <div class="about">
+          <% if (metricAbout[typeSlug]) { %><p><strong>Qué mide.</strong> <%= metricAbout[typeSlug] %></p><% } %>
+          <% if (network) { %><p><strong><%= network.name %>.</strong> <%= network.about %></p><% } %>
+        </div>
+        <% } %>
       </header>
 
       <!-- Stats -->

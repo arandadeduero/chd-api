@@ -17,7 +17,7 @@ Esta API pone delante una interfaz pequeña, estable y documentada, pensada para
 - Los últimos 90 días de cada medición, hora a hora, con la fecha en UTC y en hora de Madrid.
 - Un gráfico interactivo de cada medición, con los umbrales dibujados.
 
-La [página de inicio](https://chd-api.arandadeduero.dev/) es un panel del Duero en Aranda: el aforo (`EA013`) y la calidad del agua (`EC211`) de la villa, y aguas arriba el embalse de la Cuerda del Pozo y los aforos del río hasta Vadocondes, cada uno con el color de su nivel de aviso.
+La [página de inicio](https://chd-api.arandadeduero.dev/) es un panel del Duero en Aranda: el aforo (`EA013`) y la calidad del agua (`EC211`) de la villa, y aguas arriba el embalse de la Cuerda del Pozo y los aforos del río hasta Vadocondes, cada uno con el color de su nivel de aviso; y los piezómetros de la masa de agua subterránea «Aranda de Duero».
 
 ## Documentación de la API
 

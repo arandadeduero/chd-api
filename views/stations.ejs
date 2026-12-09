@@ -181,6 +181,11 @@
           <span class="count-badge"><%= stations.length %></span>
         </h1>
         <p class="page-subtitle">Confederación Hidrográfica del Duero · SIRCA Duero</p>
+        <div class="about">
+          <% Object.values(networkAbout).forEach(function(network) { %>
+          <p><strong><%= network.name %>.</strong> <%= network.about %></p>
+          <% }); %>
+        </div>
       </header>
 
       <div class="search-bar">

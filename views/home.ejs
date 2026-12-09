@@ -279,11 +279,11 @@
           <article class="dash-card level-<%= station.level %>">
             <div class="dash-head">
               <a class="dash-name" href="/graph/<%= station.stationId %>"><%= station.name %></a>
-              <span class="dash-level"><span class="dot"></span><%= LEVELS[station.level] %></span>
+              <% if (station.level) { %><span class="dash-level"><span class="dot"></span><%= LEVELS[station.level] %></span><% } %>
             </div>
             <div class="dash-meta"><%= station.tipo %> · <%= station.stationId %><% if (station.updated) { %> · <%= when(station.updated) %><% } %></div>
             <% station.metrics.forEach(function(metric) { %>
-            <a class="dash-metric level-<%= metric.level %>" href="/graph/<%= station.stationId %>/<%= metric.slug %>">
+            <a class="dash-metric level-<%= metric.level %>" href="/graph/<%= station.stationId %>/<%= metric.slug %>" title="<%= metricAbout[metric.slug] || '' %>">
               <% if (metric.level !== 'none') { %><span class="dot" title="<%= LEVELS[metric.level] %>"></span><% } %>
               <span><%= metric.name %></span>
               <span class="dash-value"><%= number(metric.value) %> <small><%= metric.units %></small></span>
@@ -294,6 +294,16 @@
         </div>
       </section>
       <% }); %>
+
+      <section class="section">
+        <h2 class="section-title">Qué es cada cosa</h2>
+        <div class="about" style="margin-top: 0;">
+          <% Object.values(networkAbout).forEach(function(network) { %>
+          <p><strong><%= network.name %>.</strong> <%= network.about %></p>
+          <% }); %>
+          <p>Cada medida (pH, turbidez, caudal vertido...) se explica en su gráfico.</p>
+        </div>
+      </section>
 
       <section class="section">
         <h2 class="section-title">Todas las estaciones</h2>

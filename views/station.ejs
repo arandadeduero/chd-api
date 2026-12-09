@@ -217,6 +217,10 @@
         <div class="station-id-badge"><%= stationId.toUpperCase() %></div>
         <h1 class="page-title"><%= stationInfo ? stationInfo['Descripción'] : stationId.toUpperCase() %></h1>
         <p class="page-subtitle">Confederación Hidrográfica del Duero · SIRCA Duero</p>
+        <% const network = networkAbout[stationId.slice(0, 2)]; %>
+        <% if (network) { %>
+        <div class="about"><p><strong><%= network.name %>.</strong> <%= network.about %></p></div>
+        <% } %>
 
         <% if (stationInfo) { %>
         <div class="meta-grid">
@@ -290,12 +294,7 @@
           <div class="type-body">
             <div class="type-name"><%= item.type %></div>
             <div class="type-desc">
-              <% if (item.type === 'nivel') { %>Nivel del agua en el río
-              <% } else if (item.type === 'caudal') { %>Caudal de agua circulante
-              <% } else if (item.type === 'temperatura ambiente') { %>Temperatura del aire
-              <% } else if (item.type === 'pluviometría') { %>Precipitación acumulada
-              <% } else { %>Datos históricos disponibles
-              <% } %>
+              <%= metricAbout[item.slug] || 'Datos históricos disponibles' %>
             </div>
             <span class="type-unit"><%= item.units || '—' %></span>
           </div>

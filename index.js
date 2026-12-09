@@ -2,10 +2,11 @@ import express from 'express';
 import pinoHttp from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import path from 'node:path';
-import { getStations, getStationDetail, getStationAforoType, getStationNow, NETWORK_PREFIXES, NotFoundError, UpstreamTimeoutError } from './helpers.js';
+import { getStations, getStationDetail, getStationAforoType, getStationNow, getPiezometersNow, NETWORK_PREFIXES, NotFoundError, UpstreamTimeoutError } from './helpers.js';
 import { openapiSpec } from './openapi.js';
 import { sircaOpenapiSpec } from './sirca-openapi.js';
 import { logger } from './logger.js';
+import { NETWORK_ABOUT, METRIC_ABOUT } from './glossary.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,6 +16,10 @@ app.disable('x-powered-by');
 // Set up EJS as template engine
 app.set('view engine', 'ejs');
 app.set('views', path.join(import.meta.dirname, 'views'));
+
+// Every view explains what it shows with these.
+app.locals.networkAbout = NETWORK_ABOUT;
+app.locals.metricAbout = METRIC_ABOUT;
 
 // Self-hosted font files.
 app.use(express.static(path.join(import.meta.dirname, 'public'), { maxAge: '30d' }));
@@ -59,6 +64,7 @@ const stationDetail = (id) => cached(`station_${id}`, () => getStationDetail(id)
 const stationSeries = (id, type) =>
     cached(`station_${id}_${type}`, async () => getStationAforoType(await stationDetail(id), type));
 const stationNow = (id) => cached(`now_${id}`, () => getStationNow(id));
+const piezometersNow = (waterBody) => cached(`piezometers_${waterBody}`, () => getPiezometersNow(waterBody));
 
 // A type is the slug of the SIRCA metric name ("oxigeno-disuelto"); which
 // ones exist depends on the station. These older short names still work.
@@ -75,6 +81,12 @@ const DASHBOARD = [
         title: 'Aguas arriba',
         desc: 'El Duero antes de llegar a Aranda, desde el embalse de la Cuerda del Pozo: lo que pasa aquí llega después.',
         ids: ['EM001', 'EA001', 'EA002', 'EA163', 'EA004', 'EA017', 'EA522'],
+    },
+    {
+        title: 'Aguas subterráneas',
+        desc: 'Piezómetros de la masa de agua subterránea «Aranda de Duero». No tienen umbrales de aviso.',
+        // The name SIRCA gives the groundwater body, not the town.
+        waterBody: 'Aranda de Duero',
     },
 ];
 
@@ -105,11 +117,13 @@ app.param('type', (req, res, next, type) => {
 app.get('/', async (req, res) => {
     // A station SIRCA fails to answer for is left out (fetchSirca logged it):
     // the home page must render even with SIRCA down.
-    const groups = await Promise.all(DASHBOARD.map(async ({ ids, ...group }) => ({
+    const groups = await Promise.all(DASHBOARD.map(async ({ ids, waterBody, ...group }) => ({
         ...group,
-        stations: (await Promise.allSettled(ids.map(stationNow)))
-            .filter(result => result.status === 'fulfilled')
-            .map(result => result.value),
+        stations: ids
+            ? (await Promise.allSettled(ids.map(stationNow)))
+                .filter(result => result.status === 'fulfilled')
+                .map(result => result.value)
+            : await piezometersNow(waterBody).catch(() => []),
     })));
     res.render('home', { groups });
 });

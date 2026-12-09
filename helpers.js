@@ -236,6 +236,34 @@ export async function getStationNow(stationId) {
     return parseStationNow(await fetchSirca(`${baseURL}/${path}/${stationId}`), tipo);
 }
 
+// Piezometers of one groundwater body, in the shape of parseStationNow().
+// Their list already carries the current level, so one request serves all.
+// They have no warning thresholds: level is null, not "none".
+export function parsePiezometersNow(data, waterBody) {
+    if (!Array.isArray(data)) return [];
+
+    return data
+        .filter(item => item.geographicData?.waterBody === waterBody && typeof item.level?.value === 'number')
+        .map(item => ({
+            stationId: item.id,
+            name: item.name,
+            tipo: NETWORKS.PZ.tipo,
+            updated: item.lastUpdate,
+            level: null,
+            metrics: [{
+                name: 'Nivel piezométrico',
+                slug: 'nivel-piezometrico',
+                value: item.level.value,
+                units: item.level.units,
+                level: 'none',
+            }],
+        }));
+}
+
+export async function getPiezometersNow(waterBody) {
+    return parsePiezometersNow(await fetchSirca(`${baseURL}/piezometers`), waterBody);
+}
+
 // Station list of one network, by id prefix (EA, EM, PZ, EC).
 export async function getStations(prefix) {
     const { path, tipo } = networkOf(prefix);

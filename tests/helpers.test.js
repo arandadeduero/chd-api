@@ -9,6 +9,7 @@ import {
     parseStationDetail,
     parseStationAforoType,
     parseStationNow,
+    parsePiezometersNow,
     parseThresholds,
     alertLevel,
     slugify,
@@ -494,6 +495,25 @@ test('parseStationNow keeps the live readings of a reservoir and drops dead sens
     t.deepEqual(now.metrics.map((metric) => metric.slug), ['caudal-vertido', 'porcentaje-de-volumen-embalsado']);
 });
 
+test('parsePiezometersNow keeps the piezometers of one groundwater body, with no alert level', (t) => {
+    const piezometer = (id, waterBody, value) => ({
+        id, name: `Pozo ${id}`, level: { value, units: 'm' }, lastUpdate: '2026-12-09T00:00:00.000Z', geographicData: { waterBody }
+    });
+    const result = parsePiezometersNow([
+        piezometer('PZ061', 'Aranda de Duero', 42.64),
+        // Another body that only contains the name, and one without a reading.
+        piezometer('PZ211', 'Aluvial del Duero: Aranda-Tordesillas', 4.91),
+        piezometer('PZ062', 'Aranda de Duero', null),
+    ], 'Aranda de Duero');
+
+    t.deepEqual(result.map((item) => item.stationId), ['PZ061']);
+    t.is(result[0].level, null);
+    t.deepEqual(result[0].metrics, [
+        { name: 'Nivel piezométrico', slug: 'nivel-piezometrico', value: 42.64, units: 'm', level: 'none' }
+    ]);
+    t.deepEqual(parsePiezometersNow({ error: 'nope' }, 'Aranda de Duero'), []);
+});
+
 test.serial('GET /graph/:id/:type charts a water quality station, with its two-sided thresholds and units', async (t) => {
     const stub = stubSirca({
         '/api/saica/EC211/historical': fixture('saica-EC211-historical-ph.json'),
@@ -507,6 +527,26 @@ test.serial('GET /graph/:id/:type charts a water quality station, with its two-s
         t.true(res.text.includes('const UNIT = "pH";'));
         // No rain gauge request outside the gauges network.
         t.false(stub.getCalls().some((call) => call.args[0].includes('rain-gauges')));
+    } finally {
+        stub.restore();
+    }
+});
+
+test.serial('the pages say what the kind of station and the measurement are', async (t) => {
+    const stub = stubSirca({
+        '/api/saica/EC211/historical': fixture('saica-EC211-historical-ph.json'),
+        '/api/saica/EC211': fixture('saica-EC211.json'),
+        '/api/saica': [],
+    });
+
+    try {
+        const graph = await request(app).get('/graph/EC211/ph');
+        t.regex(graph.text, /<strong>Qué mide\.<\/strong> Acidez del agua/);
+        t.regex(graph.text, /<strong>Calidad del agua\.<\/strong> Estación automática/);
+
+        const station = await request(app).get('/graph/EC211');
+        t.regex(station.text, /<strong>Calidad del agua\.<\/strong>/);
+        t.true(station.text.includes('Lo turbia que baja el agua'));
     } finally {
         stub.restore();
     }
