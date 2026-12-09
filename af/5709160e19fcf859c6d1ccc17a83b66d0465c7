@@ -1,0 +1,46 @@
+helpers.js
+  s_54affd25330eb0::t_c84745fb1587be 73-126,128,133-139,150-151,155,163-167,204-241,243,246-247,249,251-255,257,270-271
+index.js
+  s_54affd25330eb0::t_c84745fb1587be 5,56-57,60-79,95-96,98-99,105-114,141,146-148,150,156-157,171,175
+views/station.ejs
+  s_54affd25330eb0::t_b567dde3923907 99
+  s_54affd25330eb0::t_c84745fb1587be 256-257,300
+views/stations.ejs
+  s_54affd25330eb0::t_c84745fb1587be 180,194,205,214,217
+tests/fixtures/saica-EC211.json
+  s_54affd25330eb0::t_5a79e564cd430d 1-145
+tests/fixtures/reservoir-EM001.json
+  s_54affd25330eb0::t_5a79e564cd430d 1-116
+views/graph.ejs
+  s_54affd25330eb0::t_c84745fb1587be 472,512-514
+  s_54affd25330eb0::t_b567dde3923907 71
+tests/helpers.test.js
+  s_54affd25330eb0::t_5a79e564cd430d 11-14,93-94,100-101,419-516,560-561,614-615,617,638-639,641
+  s_54affd25330eb0::t_8ab73e0c73b895 616,640
+  s_54affd25330eb0::t_63bf08f6efc40c 187
+views/home.ejs
+  s_54affd25330eb0::t_b567dde3923907 6,142-216,250,256,258-259,263-307
+  s_54affd25330eb0::t_b3fb962ea76e4d 308
+tests/fixtures/saica-EC211-historical-ph.json
+  s_54affd25330eb0::t_5a79e564cd430d 1-87
+openapi.js
+  s_54affd25330eb0::t_25552383938e45 5,14-15,122-124,134,139-140
+README.md
+  s_54affd25330eb0::t_25552383938e45 15-16,20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af5709160e19fcf859c6d1ccc17a83b66d0465c7",
+  "prompts": {},
+  "sessions": {
+    "s_54affd25330eb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18baa085-41dd-4b8d-b538-ce93222cfcf2",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
