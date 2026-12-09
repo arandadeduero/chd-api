@@ -14,6 +14,7 @@ COPY package.json ./
 # Every source file at the root; a forgotten one would only fail in production.
 COPY *.js ./
 COPY views ./views
+COPY public ./public
 
 RUN addgroup -S app && adduser -S app -G app
 USER app

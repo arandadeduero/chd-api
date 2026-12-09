@@ -415,6 +415,16 @@ test('GET / renders the home page with links to the API docs and dashboards', as
     t.regex(res.text, /\/graph/);
 });
 
+test('the pages use the self-hosted Outfit font, not Google Fonts', async (t) => {
+    const page = await request(app).get('/');
+    t.true(page.text.includes("url('/fonts/outfit-variable-latin.woff2')"));
+    t.false(page.text.includes('fonts.googleapis.com'));
+
+    const font = await request(app).get('/fonts/outfit-variable-latin.woff2');
+    t.is(font.status, 200);
+    t.is(font.headers['content-type'], 'font/woff2');
+});
+
 test('GET /openapi.json returns the OpenAPI spec', async (t) => {
     const res = await request(app).get('/openapi.json');
     t.is(res.status, 200);

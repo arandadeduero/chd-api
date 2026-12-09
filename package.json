@@ -1,14 +1,21 @@
 {
   "name": "chd-api",
   "version": "1.0.0",
-  "description": "Confederacion Hidrográfica del Duero - API",
+  "description": "API REST con el nivel, el caudal y los umbrales de aviso de los ríos de la cuenca del Duero (datos de SIRCA Duero, CHD)",
   "keywords": [
     "chd",
     "duero",
+    "sirca",
+    "saih",
+    "hidrologia",
     "rios",
+    "caudal",
+    "aforos",
+    "aranda-de-duero",
+    "open-data",
     "api"
   ],
-  "homepage": "https://github.com/arandadeduero/chd-api#readme",
+  "homepage": "https://chd-api.arandadeduero.dev",
   "bugs": {
     "url": "https://github.com/arandadeduero/chd-api/issues"
   },

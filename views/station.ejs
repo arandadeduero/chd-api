@@ -1,12 +1,9 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Estación <%= stationId.toUpperCase() %> · CHD</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
 <%- include('base-style') %>
 
@@ -19,7 +16,7 @@
         font-weight: 600;
         color: var(--accent-hover);
         background: var(--accent-dim);
-        border: 1px solid rgba(56, 139, 253, 0.3);
+        border: 1px solid var(--accent-soft);
         padding: 4px 12px;
         border-radius: var(--radius-sm);
         display: inline-block;
@@ -96,20 +93,18 @@
         top: 0; left: 0; right: 0;
         height: 3px;
       }
-      .type-card.card-nivel::before        { background: var(--teal); }
-      .type-card.card-caudal::before       { background: var(--accent); }
-      .type-card.card-temperatura::before  { background: var(--warning); }
-      .type-card.card-pluviometria::before { background: var(--orange); }
+      /* One palette colour per measurement type. */
+      .type-card.card-nivel        { --tone: var(--color-primary); }
+      .type-card.card-caudal       { --tone: var(--color-sky); }
+      .type-card.card-temperatura  { --tone: var(--color-amber); }
+      .type-card.card-pluviometria { --tone: var(--color-brown); }
+      .type-card::before { background: var(--tone); }
 
       .type-card:hover {
-        border-color: var(--accent);
+        border-color: var(--tone);
         transform: translateY(-2px);
         box-shadow: var(--shadow-md);
       }
-      .type-card.card-nivel:hover        { border-color: var(--teal); }
-      .type-card.card-caudal:hover       { border-color: var(--accent-hover); }
-      .type-card.card-temperatura:hover  { border-color: var(--warning); }
-      .type-card.card-pluviometria:hover { border-color: var(--orange); }
 
       .type-icon {
         width: 48px;
@@ -119,11 +114,9 @@
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
+        color: var(--tone);
+        background: color-mix(in srgb, var(--tone) 12%, transparent);
       }
-      .type-card.card-nivel        .type-icon { background: rgba(57,211,83,0.12);   color: var(--teal); }
-      .type-card.card-caudal       .type-icon { background: rgba(56,139,253,0.12);  color: var(--accent-hover); }
-      .type-card.card-temperatura  .type-icon { background: rgba(210,153,34,0.12);  color: var(--warning); }
-      .type-card.card-pluviometria .type-icon { background: rgba(240,136,62,0.12);  color: var(--orange); }
 
       .type-body { flex: 1; }
 
@@ -133,10 +126,6 @@
         margin-bottom: 4px;
         text-transform: capitalize;
       }
-      .type-card.card-nivel        .type-name { color: var(--teal); }
-      .type-card.card-caudal       .type-name { color: var(--accent-hover); }
-      .type-card.card-temperatura  .type-name { color: var(--warning); }
-      .type-card.card-pluviometria .type-name { color: var(--orange); }
 
       .type-desc {
         font-size: 0.85rem;

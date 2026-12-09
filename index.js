@@ -16,6 +16,9 @@ app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(import.meta.dirname, 'views'));
 
+// Self-hosted font files.
+app.use(express.static(path.join(import.meta.dirname, 'public'), { maxAge: '30d' }));
+
 // One line per request (method, url, status, response time) — level follows
 // the status code so a healthy /health poll doesn't drown out real problems.
 app.use(pinoHttp({
@@ -97,13 +100,7 @@ app.get('/openapi.json', (req, res) => {
 
 const swaggerUiOptions = {
     customSiteTitle: 'CHD API · Docs',
-    customCss: `
-        body { background: #0d1117; }
-        .swagger-ui { filter: invert(0.88) hue-rotate(180deg); }
-        .swagger-ui .topbar { display: none; }
-        .swagger-ui img,
-        .swagger-ui .microlight { filter: invert(1) hue-rotate(180deg); }
-    `,
+    customCss: '.swagger-ui .topbar { display: none; }',
 };
 // serveFiles (not serve) so each Swagger UI keeps its own spec: with serve,
 // both pages would show whichever spec was set up last.

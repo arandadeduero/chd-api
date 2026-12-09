@@ -1,12 +1,9 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Estación <%= stationId.toUpperCase() %> · <%= type.charAt(0).toUpperCase() + type.slice(1) %> · CHD</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js" integrity="sha384-cVMg8E3QFwTvGCDuK+ET4PD341jF3W8nO1auiXfuZNQkzbUUiBGLsIQUE+b1mxws" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js" integrity="sha384-Cs3dgUx6+jDxxuqHvVH8Onpyj2LF1gKZurLDlhqzuJmUqVYMJ0THTWpxK5Z086Zm" crossorigin="anonymous"></script>
@@ -62,35 +59,17 @@
         border: 1px solid;
       }
 
-      .badge-nivel {
-        background: rgba(57, 211, 83, 0.12);
-        color: var(--teal);
-        border-color: rgba(57, 211, 83, 0.3);
+      /* Text stays dark: amber and sky do not reach 4.5:1 on white. */
+      .badge {
+        --tone: var(--color-gray-75);
+        color: var(--text-secondary);
+        background: color-mix(in srgb, var(--tone) 12%, transparent);
+        border-color: color-mix(in srgb, var(--tone) 40%, transparent);
       }
-
-      .badge-caudal {
-        background: rgba(56, 139, 253, 0.12);
-        color: var(--accent-hover);
-        border-color: rgba(56, 139, 253, 0.3);
-      }
-
-      .badge-temperatura {
-        background: rgba(210, 153, 34, 0.12);
-        color: var(--warning);
-        border-color: rgba(210, 153, 34, 0.3);
-      }
-
-      .badge-pluviometria {
-        background: rgba(240, 136, 62, 0.12);
-        color: var(--orange);
-        border-color: rgba(240, 136, 62, 0.3);
-      }
-
-      .badge-default {
-        background: rgba(188, 140, 255, 0.12);
-        color: var(--purple);
-        border-color: rgba(188, 140, 255, 0.3);
-      }
+      .badge-nivel        { --tone: var(--color-primary); }
+      .badge-caudal       { --tone: var(--color-sky); }
+      .badge-temperatura  { --tone: var(--color-amber); }
+      .badge-pluviometria { --tone: var(--color-brown); }
 
       /* ── Stats grid ── */
       .stats-grid {
@@ -122,12 +101,12 @@
         height: 2px;
       }
 
-      .stat-card.card-total::before  { background: var(--accent); }
-      .stat-card.card-min::before    { background: var(--success); }
-      .stat-card.card-max::before    { background: var(--danger); }
-      .stat-card.card-avg::before    { background: var(--warning); }
-      .stat-card.card-p5::before     { background: var(--purple); }
-      .stat-card.card-period::before { background: var(--text-muted); }
+      .stat-card::before { background: var(--tone); }
+      .stat-card.card-min    { --tone: var(--color-sky); }
+      .stat-card.card-max    { --tone: var(--color-red); }
+      .stat-card.card-avg    { --tone: var(--color-amber); }
+      .stat-card.card-p5     { --tone: var(--color-gray-75); }
+      .stat-card.card-period { --tone: var(--color-gray-90); }
 
       .stat-icon {
         width: 32px;
@@ -137,14 +116,10 @@
         align-items: center;
         justify-content: center;
         margin-bottom: 12px;
+        color: var(--tone);
+        background: color-mix(in srgb, var(--tone) 15%, transparent);
       }
 
-      .stat-card.card-total  .stat-icon { background: rgba(56,139,253,0.15); color: var(--accent); }
-      .stat-card.card-min    .stat-icon { background: rgba(63,185,80,0.15);  color: var(--success); }
-      .stat-card.card-max    .stat-icon { background: rgba(248,81,73,0.15);  color: var(--danger); }
-      .stat-card.card-avg    .stat-icon { background: rgba(210,153,34,0.15); color: var(--warning); }
-      .stat-card.card-p5     .stat-icon { background: rgba(188,140,255,0.15);color: var(--purple); }
-      .stat-card.card-period .stat-icon { background: rgba(110,118,129,0.15);color: var(--text-muted); }
 
       .stat-label {
         font-size: 0.72rem;
@@ -233,11 +208,11 @@
 
       .btn-primary {
         background: var(--accent);
-        color: #fff;
+        color: var(--color-white);
       }
       .btn-primary:hover {
         background: var(--accent-hover);
-        box-shadow: 0 0 0 3px rgba(56,139,253,0.3);
+        box-shadow: 0 0 0 3px var(--accent-soft);
       }
 
       .btn-outline {
@@ -524,24 +499,24 @@
         y: item.v
       }));
 
-      // Accent colour per type
-      const ACCENT_RGB = TYPE_SLUG === 'nivel'        ? '57, 211, 83'   :
-                         TYPE_SLUG === 'caudal'       ? '56, 139, 253'  :
-                         TYPE_SLUG === 'temperatura'  ? '210, 153, 34'  :
-                         TYPE_SLUG === 'pluviometria' ? '240, 136, 62'  : '188, 140, 255';
+      // Every chart colour comes from the page palette (base-style).
+      const rootStyle = getComputedStyle(document.documentElement);
+      const color = name => rootStyle.getPropertyValue(name).trim();
+      // The series is always the brand blue: amber and sky are too faint for a line.
+      const SERIES = color('--color-primary');
 
       // Warning levels of SIRCA. Datasets (unlike the P5 line) so the Y axis
       // grows to show them; clicking one in the legend hides it and rescales.
       const THRESHOLDS = <%- JSON.stringify(thresholds).replace(/</g, '\\u003c') %>;
       const thresholdDatasets = !allPoints.length ? [] : [
-        ['yellow', 'Aviso amarillo', '210, 153, 34'],
-        ['orange', 'Aviso naranja',  '240, 136, 62'],
-        ['red',    'Aviso rojo',     '248, 81, 73'],
-      ].filter(([level]) => typeof THRESHOLDS?.[level] === 'number').map(([level, label, rgb]) => ({
+        ['yellow', 'Aviso amarillo', '--color-amber'],
+        ['orange', 'Aviso naranja',  '--color-brown'],
+        ['red',    'Aviso rojo',     '--color-red'],
+      ].filter(([level]) => typeof THRESHOLDS?.[level] === 'number').map(([level, label, tone]) => ({
         label: `${label} (${THRESHOLDS[level]}${UNIT ? ' ' + UNIT : ''})`,
         data: [allPoints[0], allPoints.at(-1)].map(point => ({ x: point.x, y: THRESHOLDS[level] })),
-        borderColor: `rgb(${rgb})`,
-        borderWidth: 1.5,
+        borderColor: color(tone),
+        borderWidth: 2,
         borderDash: [6, 4],
         pointRadius: 0,
         pointHoverRadius: 0,
@@ -559,15 +534,15 @@
           ctx.save();
           ctx.setLineDash([6, 4]);
           ctx.lineWidth = 1.5;
-          ctx.strokeStyle = 'rgba(188, 140, 255, 0.7)';
+          ctx.strokeStyle = color('--color-gray-75');
           ctx.beginPath();
           ctx.moveTo(chartArea.left, yPos);
           ctx.lineTo(chartArea.right, yPos);
           ctx.stroke();
 
           ctx.setLineDash([]);
-          ctx.fillStyle = 'rgba(188, 140, 255, 0.85)';
-          ctx.font = '500 11px Inter, sans-serif';
+          ctx.fillStyle = color('--color-gray-75');
+          ctx.font = '500 11px Outfit, sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText('P5 ' + P5.toFixed(2) + (UNIT ? ' ' + UNIT : ''), chartArea.right - 6, yPos - 5);
           ctx.restore();
@@ -581,15 +556,15 @@
           datasets: [{
             label: TYPE_NAME.charAt(0).toUpperCase() + TYPE_NAME.slice(1) + (UNIT ? ' (' + UNIT + ')' : ''),
             data: allPoints,
-            borderColor: `rgb(${ACCENT_RGB})`,
-            backgroundColor: `rgba(${ACCENT_RGB}, 0.08)`,
+            borderColor: SERIES,
+            backgroundColor: color('--color-primary-10'),
             borderWidth: 1.5,
             tension: 0.3,
             fill: true,
             pointRadius: 0,
             pointHoverRadius: 5,
-            pointHoverBackgroundColor: `rgb(${ACCENT_RGB})`,
-            pointHoverBorderColor: '#161b22',
+            pointHoverBackgroundColor: SERIES,
+            pointHoverBorderColor: color('--bg-surface'),
             pointHoverBorderWidth: 2,
           }, ...thresholdDatasets]
         },
@@ -604,8 +579,8 @@
               position: 'top',
               align: 'end',
               labels: {
-                color: '#8b949e',
-                font: { family: 'Inter, sans-serif', size: 12, weight: '500' },
+                color: color('--text-secondary'),
+                font: { family: 'Outfit, sans-serif', size: 12, weight: '500' },
                 usePointStyle: true,
                 pointStyle: 'line',
                 boxWidth: 24,
@@ -613,15 +588,15 @@
               }
             },
             tooltip: {
-              backgroundColor: '#1c2128',
-              borderColor: '#30363d',
+              backgroundColor: color('--bg-surface'),
+              borderColor: color('--border'),
               borderWidth: 1,
               padding: { top: 10, bottom: 10, left: 14, right: 14 },
               cornerRadius: 8,
-              titleColor: '#8b949e',
-              bodyColor: '#e6edf3',
-              titleFont: { family: 'Inter, sans-serif', size: 11, weight: '500' },
-              bodyFont:  { family: 'Inter, sans-serif', size: 13, weight: '600' },
+              titleColor: color('--text-muted'),
+              bodyColor: color('--text-primary'),
+              titleFont: { family: 'Outfit, sans-serif', size: 11, weight: '500' },
+              bodyFont:  { family: 'Outfit, sans-serif', size: 13, weight: '600' },
               // Only the measurement: the warning levels are already in the legend.
               filter: item => item.datasetIndex === 0,
               callbacks: {
@@ -645,7 +620,7 @@
                 },
                 labelColor(ctx) {
                   return {
-                    backgroundColor: `rgb(${ACCENT_RGB})`,
+                    backgroundColor: SERIES,
                     borderColor: 'transparent',
                     borderRadius: 2,
                   };
@@ -670,34 +645,37 @@
                 }
               },
               ticks: {
-                color: '#6e7681',
+                color: color('--text-muted'),
                 maxRotation: 0,
-                font: { family: 'Inter, sans-serif', size: 11 },
+                font: { family: 'Outfit, sans-serif', size: 11 },
                 maxTicksLimit: 10,
               },
-              grid: { color: 'rgba(48, 54, 61, 0.8)' },
-              border: { color: '#30363d' },
+              grid: { color: color('--color-black-10') },
+              border: { color: color('--border') },
             },
             y: {
               beginAtZero: false,
               title: {
                 display: !!UNIT,
                 text: UNIT,
-                color: '#6e7681',
-                font: { family: 'Inter, sans-serif', size: 11, weight: '500' },
+                color: color('--text-muted'),
+                font: { family: 'Outfit, sans-serif', size: 11, weight: '500' },
                 padding: { bottom: 8 },
               },
               ticks: {
-                color: '#6e7681',
-                font: { family: 'Inter, sans-serif', size: 11 },
+                color: color('--text-muted'),
+                font: { family: 'Outfit, sans-serif', size: 11 },
                 callback: v => v.toFixed(2),
               },
-              grid: { color: 'rgba(48, 54, 61, 0.8)' },
-              border: { color: '#30363d' },
+              grid: { color: color('--color-black-10') },
+              border: { color: color('--border') },
             }
           }
         }
       });
+
+      // The canvas only uses Outfit once it has loaded: draw the labels again then.
+      document.fonts.load('11px Outfit').then(() => myChart.update('none'));
 
       // ── Range selector ──
       function setRange(hours) {

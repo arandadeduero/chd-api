@@ -1,12 +1,9 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CHD API</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
 <%- include('base-style') %>
 
@@ -82,7 +79,7 @@
 
       .card-featured {
         background: linear-gradient(135deg, var(--accent-dim), var(--bg-surface));
-        border-color: rgba(56, 139, 253, 0.35);
+        border-color: var(--accent-soft);
         grid-column: 1 / -1;
         display: flex;
         align-items: center;
@@ -96,7 +93,7 @@
         align-items: center;
         gap: 6px;
         background: var(--accent);
-        color: #fff;
+        color: var(--color-white);
         padding: 8px 16px;
         border-radius: var(--radius-md);
         font-size: 0.85rem;
@@ -116,9 +113,9 @@
         font-size: 0.68rem;
         font-weight: 700;
         letter-spacing: 0.03em;
-        color: var(--get-color);
-        background: var(--get-dim);
-        border: 1px solid rgba(63, 185, 80, 0.3);
+        color: var(--accent);
+        background: var(--accent-dim);
+        border: 1px solid var(--accent-soft);
         padding: 2px 7px;
         border-radius: 20px;
       }
