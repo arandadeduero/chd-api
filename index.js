@@ -32,26 +32,28 @@ app.use(pinoHttp({
 }));
 
 // In-memory TTL cache. It stores the promise, so concurrent requests for the
-// same key share a single call to SIRCA. Keys only come from real stations
-// (see the `id` param below), so it stays small without eviction.
+// same key share a single call to SIRCA.
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const cache = new Map();
 
 function cached(key, load) {
-    const entry = cache.get(key);
-    if (entry && Date.now() - entry.ts <= CACHE_TTL_MS) return entry.value;
+    if (cache.has(key)) return cache.get(key);
 
     const value = load();
-    cache.set(key, { value, ts: Date.now() });
+    cache.set(key, value);
+    // Only if it is still this entry: a retry may have replaced a failed one.
+    const drop = () => { if (cache.get(key) === value) cache.delete(key); };
+    // Expired entries are removed, not just ignored: a 90-day series is big.
+    setTimeout(drop, CACHE_TTL_MS).unref();
     // Failures are not cached: the next request retries.
-    value.catch(() => cache.delete(key));
+    value.catch(drop);
     return value;
 }
 
 const allStations = () => cached('all_stations', getAllStationsAforo);
 const stationDetail = (id) => cached(`station_${id}`, () => getStationDetail(id));
 const stationSeries = (id, type) =>
-    cached(`station_${id}_${type}`, () => getStationAforoType(id, TYPE_SLUG_MAP[type]));
+    cached(`station_${id}_${type}`, async () => getStationAforoType(await stationDetail(id), TYPE_SLUG_MAP[type]));
 
 // Map URL-safe slugs → exact SIRCA metric names (lowercase)
 const TYPE_SLUG_MAP = {
@@ -132,9 +134,7 @@ app.get('/graph/:id', async (req, res) => {
 
 app.get(['/graph/:id/:type', '/station/aforo/:id/:type/graph'], async (req, res) => {
     const { id, type } = req.params;
-    // Detail first: the series needs it too and then finds it already cached.
-    const detail = await stationDetail(id);
-    const chartData = await stationSeries(id, type);
+    const [detail, chartData] = await Promise.all([stationDetail(id), stationSeries(id, type)]);
     const thresholds = detail.find(item => item.type === TYPE_SLUG_MAP[type])?.thresholds ?? null;
 
     const values = chartData.map(item => item.v);

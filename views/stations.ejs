@@ -8,62 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
-      :root {
-        --bg-base:        #0d1117;
-        --bg-surface:     #161b22;
-        --bg-elevated:    #1c2128;
-        --bg-subtle:      #21262d;
-        --border:         #30363d;
-        --border-muted:   #21262d;
-        --text-primary:   #e6edf3;
-        --text-secondary: #8b949e;
-        --text-muted:     #6e7681;
-        --accent:         #388bfd;
-        --accent-hover:   #58a6ff;
-        --accent-dim:     rgba(56, 139, 253, 0.15);
-        --success:        #3fb950;
-        --radius-sm:      6px;
-        --radius-md:      10px;
-        --radius-lg:      16px;
-      }
-
-      *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-
-      body {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        background: var(--bg-base);
-        color: var(--text-primary);
-        min-height: 100vh;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      .page {
-        max-width: 1280px;
-        margin: 0 auto;
-        padding: 0 24px 48px;
-      }
-
-      /* Topbar */
-      .topbar {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 16px 0;
-        border-bottom: 1px solid var(--border);
-        margin-bottom: 32px;
-      }
-
-      .topbar-logo {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--text-secondary);
-        text-decoration: none;
-        letter-spacing: 0.02em;
-      }
-      .topbar-logo svg { color: var(--accent); }
+<%- include('base-style') %>
 
       /* Header */
       .page-header { margin-bottom: 28px; }
@@ -74,7 +19,6 @@
         letter-spacing: -0.02em;
         line-height: 1.2;
       }
-      .page-title span { color: var(--accent); }
 
       .page-subtitle {
         margin-top: 6px;

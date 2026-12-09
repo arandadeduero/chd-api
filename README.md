@@ -320,9 +320,9 @@ Obtiene todas las estaciones de aforo (wrapper async).
 
 Obtiene los detalles de una estación específica (wrapper async).
 
-### `getStationAforoType(stationId, type)`
+### `getStationAforoType(details, type)`
 
-Obtiene los datos históricos de un tipo de medición (wrapper async).
+Obtiene los datos históricos de un tipo de medición a partir del resultado de `getStationDetail()` (wrapper async).
 
 ## Conversión de zona horaria
 

@@ -15,27 +15,6 @@ const REQUEST_TIMEOUT_MS = 60000;
 // site served roughly three months of hourly data, so keep that window.
 const HISTORY_DAYS = 90;
 
-// Station detail (list of measurement types + URLs) practically never
-// changes, so this cache never expires — only a process restart clears it.
-// getStationAforoType() calls getStationDetail() internally, so without
-// this, querying two types for the same station (e.g. nivel then caudal)
-// would fetch the station's metric lists from SIRCA twice.
-const stationDetailCache = new Map();
-
-function getCachedStationDetail(stationId) {
-    return stationDetailCache.get(stationId) ?? null;
-}
-
-function setCachedStationDetail(stationId, details) {
-    stationDetailCache.set(stationId, details);
-}
-
-// Exposed for tests only, so cached state from one test doesn't leak into
-// the next when they reuse the same station id.
-export function resetStationDetailCache() {
-    stationDetailCache.clear();
-}
-
 // Thrown when a station or a measurement type/element doesn't exist upstream.
 export class NotFoundError extends Error {
     constructor(message) {
@@ -176,12 +155,6 @@ export async function getAllStationsAforo() {
 }
 
 export async function getStationDetail(stationId) {
-    const cached = getCachedStationDetail(stationId);
-    if (cached) {
-        sircaLog.debug({ stationId }, 'Station detail cache hit');
-        return cached;
-    }
-
     // An unknown station is a 404 on all three; a gauge without rain gauge
     // answers 200 with no metrics.
     const [gauge, rain, station] = await Promise.all([
@@ -196,19 +169,17 @@ export async function getStationDetail(stationId) {
         throw new NotFoundError(`Station "${stationId}" not found`);
     }
 
-    setCachedStationDetail(stationId, details);
     return details;
 }
 
-export async function getStationAforoType(stationId, type) {
-    // Throws NotFoundError if the station itself doesn't exist.
-    const details = await getStationDetail(stationId);
-
+// `details` is the result of getStationDetail(): the caller caches it, so two
+// types of one station do not fetch its metric lists twice.
+export async function getStationAforoType(details, type) {
     // Find the entry matching the requested type
     const typeEntry = details.find(item => item.type === type.toLowerCase());
 
     if (!typeEntry) {
-        throw new NotFoundError(`Type "${type}" not found for station ${stationId}`);
+        throw new NotFoundError(`Type "${type}" not found for this station`);
     }
 
     // SIRCA reads from/to as UTC dates (YYYY-MM-DD).

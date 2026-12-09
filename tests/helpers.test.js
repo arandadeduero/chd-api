@@ -11,7 +11,6 @@ import {
     getAllStationsAforo,
     getStationDetail,
     getStationAforoType,
-    resetStationDetailCache,
     NotFoundError,
     UpstreamTimeoutError
 } from '../helpers.js';
@@ -19,13 +18,6 @@ import { app } from '../index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-
-// getStationDetail() caches per station id; without this, tests that reuse
-// the same station id (e.g. EA013) with different stubbed responses would
-// see stale data left over from an earlier test.
-test.beforeEach(() => {
-    resetStationDetailCache();
-});
 
 const fixture = (name) => JSON.parse(readFileSync(join(__dirname, 'fixtures', name), 'utf-8'));
 
@@ -62,6 +54,8 @@ const stationRoutes = (id, gauge, rain, station) => ({
 });
 const EA013_ROUTES = stationRoutes('EA013', gaugeEA013, rainEA013, stationEA013);
 const EA000_ROUTES = stationRoutes('EA000', gaugeEA000, rainEA000, stationEA000);
+// What getStationDetail() resolves to, for the helpers that take it.
+const detailEA013 = parseStationDetail(gaugeEA013, rainEA013, stationEA013);
 
 test('parseStations maps SIRCA gauges to the station list shape', (t) => {
     const result = parseStations(gauges);
@@ -192,7 +186,7 @@ test.serial('getStationAforoType propagates network errors', async (t) => {
     const stub = sinon.stub(globalThis, 'fetch').rejects(new Error('Data not available'));
 
     try {
-        await t.throwsAsync(() => getStationAforoType('aranda', 'nivel'), { message: 'Data not available' });
+        await t.throwsAsync(() => getStationAforoType(detailEA013, 'nivel'), { message: 'Data not available' });
     } finally {
         stub.restore();
     }
@@ -214,7 +208,7 @@ test.serial('getStationAforoType requests the last 90 days of the series', async
     const stub = stubSirca(EA013_ROUTES);
 
     try {
-        const data = await getStationAforoType('EA013', 'nivel');
+        const data = await getStationAforoType(detailEA013, 'nivel');
         t.is(data[0].v, 1.223);
 
         const url = new URL(stub.lastCall.args[0]);
@@ -319,7 +313,7 @@ test.serial('getStationAforoType throws NotFoundError when the type does not exi
     const stub = stubSirca(EA013_ROUTES);
 
     try {
-        const err = await t.throwsAsync(() => getStationAforoType('EA013', 'pluviometría'));
+        const err = await t.throwsAsync(() => getStationAforoType(detailEA013, 'pluviometría'));
         t.true(err instanceof NotFoundError);
         t.is(err.statusCode, 404);
     } finally {
@@ -351,48 +345,53 @@ test.serial('GET /station/aforo/:id/:type returns 404 when type not found for st
     }
 });
 
-test.serial('getStationDetail does not cache a NotFoundError result', async (t) => {
+// ── Response cache (index.js) ───────────────────────────────────────────────
+// The cache has no reset, so each of these tests uses a station id of its own.
+
+test.serial('a failed lookup is not cached', async (t) => {
     // A station with no data yet (or a transient SIRCA glitch) must not get
-    // permanently stuck as "not found" — the cache only ever remembers
-    // successful lookups, so the next call retries against SIRCA.
+    // stuck as "not found": the next request retries against SIRCA.
     let stub = stubSirca({});
 
     try {
-        await t.throwsAsync(() => getStationDetail('EA013'));
+        t.is((await request(app).get('/station/aforo/EA003')).status, 404);
         stub.restore();
-        stub = stubSirca(EA013_ROUTES);
-        const details = await getStationDetail('EA013');
-        t.is(details.length, 2);
+        stub = stubSirca(stationRoutes('EA003', gaugeEA013, rainEA013, stationEA013));
+        const res = await request(app).get('/station/aforo/EA003');
+        t.is(res.status, 200);
+        t.is(res.body.length, 2);
         t.is(stub.callCount, 3);
     } finally {
         stub.restore();
     }
 });
 
-// ── Station detail caching ──────────────────────────────────────────────────
-
-test.serial('getStationDetail only fetches the station metrics once for repeated calls', async (t) => {
-    const stub = stubSirca(EA013_ROUTES);
+test.serial('a station detail is fetched once and again only after the cache expires', async (t) => {
+    const clock = sinon.useFakeTimers({ toFake: ['setTimeout'] });
+    const stub = stubSirca(stationRoutes('EA004', gaugeEA013, rainEA013, stationEA013));
 
     try {
-        const first = await getStationDetail('EA013');
-        const second = await getStationDetail('EA013');
-        t.deepEqual(first, second);
-        // Historical of gauges and rain-gauges + station record, all from the first call.
+        await request(app).get('/station/aforo/EA004');
+        await request(app).get('/station/aforo/EA004');
+        // Historical of gauges and rain-gauges + station record, all from the first request.
         t.is(stub.callCount, 3);
+
+        clock.tick(5 * 60 * 1000);
+        await request(app).get('/station/aforo/EA004');
+        t.is(stub.callCount, 6);
     } finally {
         stub.restore();
+        clock.restore();
     }
 });
 
-test.serial('getStationAforoType reuses the cached station detail across types', async (t) => {
-    const stub = stubSirca(EA000_ROUTES);
+test.serial('two types of one station share its cached detail', async (t) => {
+    // The fixtures say stationId EA000, so the series URLs point there.
+    const stub = stubSirca({ ...stationRoutes('EA005', gaugeEA000, rainEA000, stationEA000), ...EA000_ROUTES });
 
     try {
-        // getStationAforoType() expects the exact metric name (as resolved by
-        // index.js's TYPE_SLUG_MAP), not the URL slug.
-        await getStationAforoType('EA000', 'temperatura ambiente');
-        await getStationAforoType('EA000', 'pluviometría');
+        await request(app).get('/station/aforo/EA005/temperatura');
+        await request(app).get('/station/aforo/EA005/pluviometria');
         // 3 for the detail (not repeated) + 1 per series.
         t.is(stub.callCount, 5);
         t.true(stub.lastCall.args[0].includes('/api/rain-gauges/EA000/historical?tagName=EA000_ECPL01'));
