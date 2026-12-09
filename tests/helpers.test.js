@@ -8,6 +8,10 @@ import {
     parseStations,
     parseStationDetail,
     parseStationAforoType,
+    parseStationNow,
+    parseThresholds,
+    alertLevel,
+    slugify,
     getAllStationsAforo,
     getStationDetail,
     getStationAforoType,
@@ -86,11 +90,15 @@ test('parseStationDetail returns one entry per metric with its historical URL an
     t.deepEqual(parseStationDetail(gaugeEA013, rainEA013, stationEA013), [
         {
             type: 'nivel',
+            slug: 'nivel',
+            units: 'm',
             url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01',
             thresholds: { yellow: 3.7, orange: 4.4, red: 5.35 }
         },
         {
             type: 'caudal',
+            slug: 'caudal',
+            units: 'm³/s',
             url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EAQU01',
             thresholds: { yellow: 129.58, orange: 167.04, red: 219.75 }
         }
@@ -176,7 +184,7 @@ test.serial('getStationDetail propagates network errors', async (t) => {
     const stub = sinon.stub(globalThis, 'fetch').rejects(new Error('Station not found'));
 
     try {
-        await t.throwsAsync(() => getStationDetail('invalid'), { message: 'Station not found' });
+        await t.throwsAsync(() => getStationDetail('EA999'), { message: 'Station not found' });
     } finally {
         stub.restore();
     }
@@ -408,11 +416,104 @@ test('GET /health returns ok', async (t) => {
     t.is(res.body.status, 'ok');
 });
 
-test('GET / renders the home page with links to the API docs and dashboards', async (t) => {
-    const res = await request(app).get('/');
-    t.is(res.status, 200);
-    t.regex(res.text, /\/api-docs/);
-    t.regex(res.text, /\/graph/);
+// Serial (they stub fetch) and before the tests below that fill the caches.
+test.serial('GET / still renders, with links to the API docs and stations, when SIRCA is down', async (t) => {
+    const stub = sinon.stub(globalThis, 'fetch').rejects(new Error('down'));
+
+    try {
+        const res = await request(app).get('/');
+        t.is(res.status, 200);
+        t.regex(res.text, /SIRCA no responde/);
+        t.regex(res.text, /\/api-docs/);
+        t.regex(res.text, /href="\/graph"/);
+    } finally {
+        stub.restore();
+    }
+});
+
+test.serial('GET / is a dashboard of Aranda and the Duero upstream, each station toned by its alert level', async (t) => {
+    // Aranda's level above its red threshold (5.35 m).
+    const flooded = structuredClone(stationEA013);
+    flooded.realtimeData[0].value = 6;
+    const stub = stubSirca({
+        '/api/gauges/EA013': flooded,
+        '/api/saica/EC211': fixture('saica-EC211.json'),
+        '/api/reservoirs/EM001': fixture('reservoir-EM001.json'),
+    });
+
+    try {
+        const res = await request(app).get('/');
+        t.is(res.status, 200);
+        t.regex(res.text, /dash-card level-red">\s*<div class="dash-head">\s*<a class="dash-name" href="\/graph\/EA013"/);
+        t.regex(res.text, /dash-card level-none">\s*<div class="dash-head">\s*<a class="dash-name" href="\/graph\/EM001">Cuerda del Pozo/);
+        t.true(res.text.includes('href="/graph/EC211/oxigeno-disuelto"'));
+        t.true(res.text.includes('href="/graph/EM001/porcentaje-de-volumen-embalsado"'));
+    } finally {
+        stub.restore();
+    }
+});
+
+test('slugify turns a SIRCA metric name into its URL name', (t) => {
+    t.is(slugify('Oxígeno disuelto'), 'oxigeno-disuelto');
+    t.is(slugify('Pluviometría'), 'pluviometria');
+    t.is(slugify('pH'), 'ph');
+});
+
+test('parseThresholds reads rising levels and two-sided water quality levels, dropping -777', (t) => {
+    t.deepEqual(parseThresholds({ warning1: 1, warning2: 2, warning3: 3 }), { yellow: 1, orange: 2, red: 3 });
+    t.deepEqual(
+        parseThresholds({ warning3Low: -777, warning2Low: 5, warning2High: 16, warning3High: 18 }),
+        { orange: 16, red: 18, orangeLow: 5 }
+    );
+    t.is(parseThresholds({ warning1: null, warning2: null, warning3: null }), null);
+    t.is(parseThresholds(null), null);
+});
+
+test('alertLevel gives the worst level reached, above or below', (t) => {
+    const rising = { yellow: 3.7, orange: 4.4, red: 5.35 };
+    t.is(alertLevel(1.2, rising), 'none');
+    t.is(alertLevel(3.7, rising), 'yellow');
+    t.is(alertLevel(5, rising), 'orange');
+    t.is(alertLevel(9, rising), 'red');
+
+    const oxygen = { orange: 16, red: 18, orangeLow: 5, redLow: 4.5 };
+    t.is(alertLevel(9.5, oxygen), 'none');
+    t.is(alertLevel(4.8, oxygen), 'orange');
+    t.is(alertLevel(4, oxygen), 'red');
+    // A value of 0 with no low levels is not an alert.
+    t.is(alertLevel(0, { orange: 0.2, red: 0.6 }), 'none');
+    t.is(alertLevel(3, null), 'none');
+});
+
+test('parseStationNow keeps the live readings of a reservoir and drops dead sensors', (t) => {
+    const now = parseStationNow(fixture('reservoir-EM001.json'), 'Embalse');
+
+    t.is(now.stationId, 'EM001');
+    t.is(now.level, 'none');
+    // Dirección del viento (2024) and Caudal entrante (no date) are out.
+    t.deepEqual(now.metrics.map((metric) => metric.slug), ['caudal-vertido', 'porcentaje-de-volumen-embalsado']);
+});
+
+test.serial('GET /graph/:id/:type charts a water quality station, with its two-sided thresholds and units', async (t) => {
+    const stub = stubSirca({
+        '/api/saica/EC211/historical': fixture('saica-EC211-historical-ph.json'),
+        '/api/saica/EC211': fixture('saica-EC211.json'),
+    });
+
+    try {
+        const res = await request(app).get('/graph/EC211/ph');
+        t.is(res.status, 200);
+        t.true(res.text.includes('const THRESHOLDS = {"orange":9.5,"red":10,"orangeLow":6,"redLow":5.5};'));
+        t.true(res.text.includes('const UNIT = "pH";'));
+        // No rain gauge request outside the gauges network.
+        t.false(stub.getCalls().some((call) => call.args[0].includes('rain-gauges')));
+    } finally {
+        stub.restore();
+    }
+});
+
+test('GET /graph/:id returns 404 for an id of no known network', async (t) => {
+    t.is((await request(app).get('/graph/ZZ001')).status, 404);
 });
 
 test('the pages use the self-hosted Outfit font, not Google Fonts', async (t) => {
@@ -456,8 +557,8 @@ test('GET /sirca-docs documents the upstream SIRCA API without replacing our own
     t.regex(ownInit.text, /\/station\/aforo\/all/);
 });
 
-test('GET /station/aforo/:id/:type rejects invalid type', async (t) => {
-    const res = await request(app).get('/station/aforo/EA013/unknown');
+test('GET /station/aforo/:id/:type rejects a malformed type', async (t) => {
+    const res = await request(app).get('/station/aforo/EA013/ni_vel');
     t.is(res.status, 400);
     t.truthy(res.body.error);
 });
@@ -510,9 +611,10 @@ test.serial('GET /station/aforo/:id/:type returns data for pluviometria slug', a
     }
 });
 
-test('GET /station/aforo/:id/:type rejects names inherited from Object.prototype', async (t) => {
-    const res = await request(app).get('/station/aforo/EA013/constructor');
-    t.is(res.status, 400);
+test.serial('GET /station/aforo/:id/:type does not take names inherited from Object.prototype as types', async (t) => {
+    const stub = stubSirca(EA013_ROUTES);
+    const res = await request(app).get('/station/aforo/EA013/constructor').then((r) => r).finally(() => stub.restore());
+    t.is(res.status, 404);
 });
 
 test.serial('concurrent requests for the same station share one call to SIRCA, whatever the case of the id', async (t) => {
@@ -533,9 +635,10 @@ test.serial('concurrent requests for the same station share one call to SIRCA, w
     }
 });
 
-test('GET /graph/:id/:type rejects unknown type', async (t) => {
-    const res = await request(app).get('/graph/EA013/humidity');
-    t.is(res.status, 400);
+test.serial('GET /graph/:id/:type returns 404 for a type the station does not have', async (t) => {
+    const stub = stubSirca(EA013_ROUTES);
+    const res = await request(app).get('/graph/EA013/humidity').then((r) => r).finally(() => stub.restore());
+    t.is(res.status, 404);
     t.truthy(res.body.error);
 });
 

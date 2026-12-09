@@ -1,0 +1,145 @@
+{
+  "id": "EC211",
+  "code": "211",
+  "name": "Aranda de Duero, 211",
+  "geographicData": {
+    "river": "Duero",
+    "location": "Aranda de Duero",
+    "province": "Burgos",
+    "coordinates": {
+      "x": 435804,
+      "y": 4613699,
+      "utmZone": 30,
+      "latitude": null,
+      "longitude": null,
+      "altitude": 0
+    }
+  },
+  "catchmentArea": {
+    "value": "---",
+    "units": "km2"
+  },
+  "nextStationId": "",
+  "realtimeData": [
+    {
+      "id": "EC211_EACE01",
+      "name": "Conductividad",
+      "value": 478,
+      "units": "µs/cm",
+      "trend": "",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": -777,
+        "warning2Low": -777,
+        "warning2High": 600,
+        "warning3High": 800
+      }
+    },
+    {
+      "id": "EC211_EANH01",
+      "name": "Amonio",
+      "value": 0,
+      "units": "ppm",
+      "trend": "",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": -777,
+        "warning2Low": -777,
+        "warning2High": 0.2,
+        "warning3High": 0.6
+      }
+    },
+    {
+      "id": "EC211_EAOD01",
+      "name": "Oxígeno disuelto",
+      "value": 9.5,
+      "units": "ppm",
+      "trend": "",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": 4.5,
+        "warning2Low": 5,
+        "warning2High": 16,
+        "warning3High": 18
+      }
+    },
+    {
+      "id": "EC211_EAPH01",
+      "name": "pH",
+      "value": 8.17,
+      "units": "pH",
+      "trend": "b",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": 5.5,
+        "warning2Low": 6,
+        "warning2High": 9.5,
+        "warning3High": 10
+      }
+    },
+    {
+      "id": "EC211_EASK01",
+      "name": "SAC",
+      "value": 0,
+      "units": "AbS/m",
+      "trend": "",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": -777,
+        "warning2Low": -777,
+        "warning2High": 50,
+        "warning3High": 75
+      }
+    },
+    {
+      "id": "EC211_EATA01",
+      "name": "Temperatura del agua",
+      "value": 6.9,
+      "units": "ºC",
+      "trend": "",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": 0,
+        "warning2Low": 3,
+        "warning2High": 26,
+        "warning3High": 35
+      }
+    },
+    {
+      "id": "EC211_EATE01",
+      "name": "Temperatura ambiente",
+      "value": 2.7,
+      "units": "ºC",
+      "trend": "s",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": -5,
+        "warning2Low": -777,
+        "warning2High": -777,
+        "warning3High": 35
+      }
+    },
+    {
+      "id": "EC211_EATU01",
+      "name": "Turbidez",
+      "value": 0,
+      "units": "FAU",
+      "trend": "",
+      "datetime": "2026-12-09T11:23:22.000Z",
+      "status": null,
+      "thresholds": {
+        "warning3Low": -777,
+        "warning2Low": -777,
+        "warning2High": 150,
+        "warning3High": 250
+      }
+    }
+  ]
+}

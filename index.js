@@ -2,7 +2,7 @@ import express from 'express';
 import pinoHttp from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import path from 'node:path';
-import { getAllStationsAforo, getStationDetail, getStationAforoType, NotFoundError, UpstreamTimeoutError } from './helpers.js';
+import { getStations, getStationDetail, getStationAforoType, getStationNow, NETWORK_PREFIXES, NotFoundError, UpstreamTimeoutError } from './helpers.js';
 import { openapiSpec } from './openapi.js';
 import { sircaOpenapiSpec } from './sirca-openapi.js';
 import { logger } from './logger.js';
@@ -53,18 +53,30 @@ function cached(key, load) {
     return value;
 }
 
-const allStations = () => cached('all_stations', getAllStationsAforo);
+// Station list of one network, by id prefix (EA, EM, PZ, EC).
+const stationList = (prefix) => cached(`stations_${prefix}`, () => getStations(prefix));
 const stationDetail = (id) => cached(`station_${id}`, () => getStationDetail(id));
 const stationSeries = (id, type) =>
-    cached(`station_${id}_${type}`, async () => getStationAforoType(await stationDetail(id), TYPE_SLUG_MAP[type]));
+    cached(`station_${id}_${type}`, async () => getStationAforoType(await stationDetail(id), type));
+const stationNow = (id) => cached(`now_${id}`, () => getStationNow(id));
 
-// Map URL-safe slugs → exact SIRCA metric names (lowercase)
-const TYPE_SLUG_MAP = {
-    'nivel':         'nivel',
-    'caudal':        'caudal',
-    'temperatura':   'temperatura ambiente',
-    'pluviometria':  'pluviometría',
-};
+// A type is the slug of the SIRCA metric name ("oxigeno-disuelto"); which
+// ones exist depends on the station. These older short names still work.
+const TYPE_ALIASES = { temperatura: 'temperatura-ambiente' };
+const TYPE_RE = /^[a-z0-9-]{1,60}$/;
+
+// Home dashboard: what matters in Aranda de Duero. The Duero stations go in
+// river order, from the reservoir at its head down to the last gauge before
+// the town.
+// shortcut: fixed ids, not a search by name or position; edit when SIRCA adds a station.
+const DASHBOARD = [
+    { title: 'Aranda de Duero', desc: 'El río y la calidad del agua en la villa.', ids: ['EA013', 'EC211'] },
+    {
+        title: 'Aguas arriba',
+        desc: 'El Duero antes de llegar a Aranda, desde el embalse de la Cuerda del Pozo: lo que pasa aquí llega después.',
+        ids: ['EM001', 'EA001', 'EA002', 'EA163', 'EA004', 'EA017', 'EA522'],
+    },
+];
 
 // Input validation, shared by every route with these params.
 const STATION_ID_RE = /^[A-Za-z0-9_-]{1,20}$/;
@@ -80,18 +92,26 @@ app.param('id', (req, res, next, id) => {
 
 app.param('type', (req, res, next, type) => {
     const slug = type.toLowerCase();
-    // hasOwn, not `in`: "constructor" must not pass as a type.
-    if (!Object.hasOwn(TYPE_SLUG_MAP, slug)) {
-        return res.status(400).json({ error: `Invalid type. Allowed: ${Object.keys(TYPE_SLUG_MAP).join(', ')}` });
+    if (!TYPE_RE.test(slug)) {
+        return res.status(400).json({ error: 'Invalid type' });
     }
-    req.params.type = slug;
+    // hasOwn, not `in`: "constructor" is not an alias.
+    req.params.type = Object.hasOwn(TYPE_ALIASES, slug) ? TYPE_ALIASES[slug] : slug;
     next();
 });
 
 // Routes. Express 5 forwards a rejected handler promise to the error handler.
 
-app.get('/', (req, res) => {
-    res.render('home');
+app.get('/', async (req, res) => {
+    // A station SIRCA fails to answer for is left out (fetchSirca logged it):
+    // the home page must render even with SIRCA down.
+    const groups = await Promise.all(DASHBOARD.map(async ({ ids, ...group }) => ({
+        ...group,
+        stations: (await Promise.allSettled(ids.map(stationNow)))
+            .filter(result => result.status === 'fulfilled')
+            .map(result => result.value),
+    })));
+    res.render('home', { groups });
 });
 
 app.get('/openapi.json', (req, res) => {
@@ -118,21 +138,23 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/graph', async (req, res) => {
-    res.render('stations', { stations: await allStations() });
+    res.render('stations', { stations: (await Promise.all(NETWORK_PREFIXES.map(stationList))).flat() });
 });
 
 app.get('/graph/:id', async (req, res) => {
     const { id } = req.params;
-    const [stations, detail] = await Promise.all([allStations(), stationDetail(id)]);
-    const stationInfo = stations.find(s => s.stationId === id) || null;
+    // The detail goes first: it is what answers 404 for an unknown network.
+    const detail = await stationDetail(id);
+    const stationInfo = (await stationList(id.slice(0, 2))).find(s => s.stationId === id) || null;
 
-    res.render('station', { stationId: id, stationInfo, detail, typeSlugMap: TYPE_SLUG_MAP });
+    res.render('station', { stationId: id, stationInfo, detail });
 });
 
 app.get(['/graph/:id/:type', '/station/aforo/:id/:type/graph'], async (req, res) => {
     const { id, type } = req.params;
     const [detail, chartData] = await Promise.all([stationDetail(id), stationSeries(id, type)]);
-    const thresholds = detail.find(item => item.type === TYPE_SLUG_MAP[type])?.thresholds ?? null;
+    // stationSeries() already answered 404 if the station lacks this type.
+    const { type: typeName, units, thresholds } = detail.find(item => item.slug === type);
 
     const values = chartData.map(item => item.v);
     const hasData = values.length > 0;
@@ -146,11 +168,11 @@ app.get(['/graph/:id/:type', '/station/aforo/:id/:type/graph'], async (req, res)
         endDate: chartData.at(-1)?.d || 'N/A'
     };
 
-    res.render('graph', { stationId: id, type: TYPE_SLUG_MAP[type], typeSlug: type, chartData, stats, thresholds });
+    res.render('graph', { stationId: id, type: typeName, typeSlug: type, units, chartData, stats, thresholds });
 });
 
 app.get('/station/aforo/all', async (req, res) => {
-    res.json(await allStations());
+    res.json(await stationList('EA'));
 });
 
 app.get('/station/aforo/:id', async (req, res) => {

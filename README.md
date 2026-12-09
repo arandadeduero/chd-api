@@ -12,11 +12,12 @@ Esta API pone delante una interfaz pequeña, estable y documentada, pensada para
 
 - Las estaciones de aforo de la cuenca, con su nivel de aviso actual (`none`, `yellow`, `orange`, `red`).
 - Las mediciones de cada estación: nivel, caudal, temperatura ambiente y pluviometría, según la estación.
-- Los umbrales de aviso amarillo, naranja y rojo de nivel y caudal.
+- Lo mismo para embalses (`EM…`), piezómetros (`PZ…`) y estaciones de calidad del agua (`EC…`): volumen embalsado, nivel piezométrico, pH, oxígeno disuelto...
+- Los umbrales de aviso amarillo, naranja y rojo de cada medición que los tenga.
 - Los últimos 90 días de cada medición, hora a hora, con la fecha en UTC y en hora de Madrid.
 - Un gráfico interactivo de cada medición, con los umbrales dibujados.
 
-La estación de Aranda de Duero es la `EA013`: [su gráfico de nivel](https://chd-api.arandadeduero.dev/graph/EA013/nivel).
+La [página de inicio](https://chd-api.arandadeduero.dev/) es un panel del Duero en Aranda: el aforo (`EA013`) y la calidad del agua (`EC211`) de la villa, y aguas arriba el embalse de la Cuerda del Pozo y los aforos del río hasta Vadocondes, cada uno con el color de su nivel de aviso.
 
 ## Documentación de la API
 

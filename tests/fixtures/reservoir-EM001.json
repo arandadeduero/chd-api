@@ -1,0 +1,116 @@
+{
+  "id": "EM001",
+  "code": "E2001",
+  "name": "Cuerda del Pozo",
+  "reservoirType": 1,
+  "geographicData": {
+    "river": "Duero",
+    "location": "Vinuesa",
+    "province": "Soria",
+    "coordinates": {
+      "x": 524663,
+      "y": 4636207,
+      "utmZone": 30,
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 1086
+    }
+  },
+  "stationData": {
+    "damType": "Gravedad",
+    "maxCapacity": {
+      "value": 248,
+      "units": "hm3"
+    },
+    "maxSurface": {
+      "value": 2289,
+      "units": "ha"
+    },
+    "catchmentArea": {
+      "value": 547,
+      "units": "km2"
+    },
+    "damHeight": {
+      "value": 40,
+      "units": "m"
+    },
+    "riverbedLevel": {
+      "value": 1049,
+      "units": "m"
+    },
+    "referenceLevel": {
+      "value": 1049.6,
+      "units": "m"
+    },
+    "nmnLevel": {
+      "value": 1084,
+      "units": "m"
+    },
+    "crestLevel": {
+      "value": 1085,
+      "units": "m"
+    },
+    "crestLength": {
+      "value": 425,
+      "units": "m"
+    }
+  },
+  "realtimeData": [
+    {
+      "id": "EM001_EAQD00_X",
+      "name": "Caudal vertido",
+      "value": 1.03,
+      "units": "m³/s",
+      "trend": "",
+      "datetime": "2026-12-09T11:26:00.000Z",
+      "status": null,
+      "thresholds": {
+        "warning1": 35,
+        "warning2": 55,
+        "warning3": 75
+      }
+    },
+    {
+      "id": "EM001_EADV01",
+      "name": "Dirección del viento",
+      "value": 0,
+      "units": "º",
+      "trend": "",
+      "datetime": "2024-10-03T14:36:06.000Z",
+      "status": null,
+      "thresholds": {
+        "warning1": null,
+        "warning2": null,
+        "warning3": null
+      }
+    },
+    {
+      "id": "EM001_EAPV01",
+      "name": "Porcentaje de volumen embalsado",
+      "value": 61.56,
+      "units": "%",
+      "trend": "",
+      "datetime": "2026-12-09T11:21:13.000Z",
+      "status": null,
+      "thresholds": {
+        "warning1": null,
+        "warning2": null,
+        "warning3": null
+      }
+    },
+    {
+      "id": "EM001_EAQE01_X",
+      "name": "Caudal entrante",
+      "value": 0,
+      "units": "m³/s",
+      "trend": "",
+      "datetime": null,
+      "status": null,
+      "thresholds": {
+        "warning1": null,
+        "warning2": null,
+        "warning3": null
+      }
+    }
+  ]
+}

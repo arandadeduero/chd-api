@@ -96,7 +96,7 @@
       /* One palette colour per measurement type. */
       .type-card.card-nivel        { --tone: var(--color-primary); }
       .type-card.card-caudal       { --tone: var(--color-sky); }
-      .type-card.card-temperatura  { --tone: var(--color-amber); }
+      .type-card.card-temperatura-ambiente { --tone: var(--color-amber); }
       .type-card.card-pluviometria { --tone: var(--color-brown); }
       .type-card::before { background: var(--tone); }
 
@@ -251,15 +251,10 @@
       <div class="section-title">Datos disponibles</div>
 
       <% if (detail && detail.length > 0) { %>
-      <%
-        // Build inverted map: scraped type name → URL slug
-        const typeToSlug = {};
-        Object.entries(typeSlugMap).forEach(([slug, typeName]) => { typeToSlug[typeName] = slug; });
-      %>
       <div class="type-cards">
         <% detail.forEach(function(item) {
-          const slug = typeToSlug[item.type] || item.type;
-          const cssClass = slug.replace(/\s+/g, '-');
+          const slug = item.slug;
+          const cssClass = slug;
         %>
         <a href="/graph/<%= stationId %>/<%= slug %>" class="type-card card-<%= cssClass %>">
           <div class="type-icon">
@@ -302,13 +297,7 @@
               <% } else { %>Datos históricos disponibles
               <% } %>
             </div>
-            <span class="type-unit">
-              <% if (item.type === 'nivel') { %>m
-              <% } else if (item.type === 'caudal') { %>m³/s
-              <% } else if (item.type === 'temperatura ambiente') { %>°C
-              <% } else if (item.type === 'pluviometría') { %>mm
-              <% } else { %>—<% } %>
-            </span>
+            <span class="type-unit"><%= item.units || '—' %></span>
           </div>
           <div class="type-arrow">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

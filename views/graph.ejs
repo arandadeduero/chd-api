@@ -68,7 +68,7 @@
       }
       .badge-nivel        { --tone: var(--color-primary); }
       .badge-caudal       { --tone: var(--color-sky); }
-      .badge-temperatura  { --tone: var(--color-amber); }
+      .badge-temperatura-ambiente { --tone: var(--color-amber); }
       .badge-pluviometria { --tone: var(--color-brown); }
 
       /* ── Stats grid ── */
@@ -469,10 +469,7 @@
       const TYPE_SLUG = '<%= typeSlug %>';
 
       // Unit labels
-      const UNIT = TYPE_SLUG === 'caudal'       ? 'm³/s' :
-                   TYPE_SLUG === 'nivel'         ? 'm'    :
-                   TYPE_SLUG === 'temperatura'   ? '°C'   :
-                   TYPE_SLUG === 'pluviometria'  ? 'mm'   : '';
+      const UNIT = <%- JSON.stringify(units ?? '').replace(/</g, '\\u003c') %>;
 
       // Inject units into stat cards
       document.querySelectorAll('.stat-unit').forEach(el => el.textContent = UNIT ? ' ' + UNIT : '');
@@ -512,6 +509,9 @@
         ['yellow', 'Aviso amarillo', '--color-amber'],
         ['orange', 'Aviso naranja',  '--color-brown'],
         ['red',    'Aviso rojo',     '--color-red'],
+        // Water quality also warns below the normal range.
+        ['orangeLow', 'Aviso naranja (mín.)', '--color-brown'],
+        ['redLow',    'Aviso rojo (mín.)',    '--color-red'],
       ].filter(([level]) => typeof THRESHOLDS?.[level] === 'number').map(([level, label, tone]) => ({
         label: `${label} (${THRESHOLDS[level]}${UNIT ? ' ' + UNIT : ''})`,
         data: [allPoints[0], allPoints.at(-1)].map(point => ({ x: point.x, y: THRESHOLDS[level] })),

@@ -2,7 +2,7 @@ const stationIdParam = {
     name: 'id',
     in: 'path',
     required: true,
-    description: 'Identificador de la estación (solo alfanumérico, guiones o guiones bajos, máx. 20 caracteres).',
+    description: 'Identificador de la estación (solo alfanumérico, guiones o guiones bajos, máx. 20 caracteres). Su prefijo indica la red: `EA` aforo, `EM` embalse, `PZ` piezómetro, `EC` calidad del agua. Pese al nombre de la ruta, valen las cuatro.',
     schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,20}$' },
     example: 'EA013',
 };
@@ -11,8 +11,8 @@ const typeParam = {
     name: 'type',
     in: 'path',
     required: true,
-    description: 'Tipo de medición.',
-    schema: { type: 'string', enum: ['nivel', 'caudal', 'temperatura', 'pluviometria'] },
+    description: 'Tipo de medición: el `slug` que devuelve `/station/aforo/{id}`, distinto según la estación (`nivel`, `caudal`, `pluviometria`, `volumen-embalsado`, `ph`, `oxigeno-disuelto`...). `temperatura` equivale a `temperatura-ambiente`.',
+    schema: { type: 'string', pattern: '^[a-z0-9-]{1,60}$' },
     example: 'nivel',
 };
 
@@ -119,7 +119,9 @@ export const openapiSpec = {
                                     items: {
                                         type: 'object',
                                         properties: {
-                                            type: { type: 'string', example: 'nivel' },
+                                            type: { type: 'string', example: 'nivel', description: 'Nombre de la medición en SIRCA, en minúsculas.' },
+                                            slug: { type: 'string', example: 'nivel', description: 'Nombre para la URL: el `type` de las demás rutas.' },
+                                            units: { type: 'string', example: 'm' },
                                             url: {
                                                 type: 'string',
                                                 format: 'uri',
@@ -129,11 +131,13 @@ export const openapiSpec = {
                                             thresholds: {
                                                 type: 'object',
                                                 nullable: true,
-                                                description: 'Umbrales de aviso amarillo, naranja y rojo, en la unidad de la medición. `null` si no tiene (p. ej. temperatura).',
+                                                description: 'Umbrales de aviso, en la unidad de la medición; solo aparecen los que existen. Aforos y embalses: amarillo, naranja y rojo. Calidad del agua: naranja y rojo por arriba y por abajo (`orangeLow`, `redLow`). `null` si no tiene (p. ej. temperatura).',
                                                 properties: {
                                                     yellow: { type: 'number', example: 3.7 },
                                                     orange: { type: 'number', example: 4.4 },
                                                     red: { type: 'number', example: 5.35 },
+                                                    orangeLow: { type: 'number', example: 5 },
+                                                    redLow: { type: 'number', example: 4.5 },
                                                 },
                                             },
                                         },

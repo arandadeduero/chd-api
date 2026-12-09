@@ -1,0 +1,87 @@
+{
+  "stationId": "EC211",
+  "stationCode": "211",
+  "periodRequested": "7days",
+  "periodApplied": "7days",
+  "range": {
+    "requestedFrom": null,
+    "requestedTo": null,
+    "effectiveFrom": 1796256000,
+    "effectiveTo": 1796816352,
+    "anchoredAt": "today"
+  },
+  "metrics": [
+    {
+      "tagName": "EC211_EACE01",
+      "name": "Conductividad",
+      "units": "µs/cm"
+    },
+    {
+      "tagName": "EC211_EANH01",
+      "name": "Amonio",
+      "units": "ppm"
+    },
+    {
+      "tagName": "EC211_EAOD01",
+      "name": "Oxígeno disuelto",
+      "units": "ppm"
+    },
+    {
+      "tagName": "EC211_EAPH01",
+      "name": "pH",
+      "units": "pH"
+    },
+    {
+      "tagName": "EC211_EASK01",
+      "name": "SAC",
+      "units": "AbS/m"
+    },
+    {
+      "tagName": "EC211_EATA01",
+      "name": "Temperatura del agua",
+      "units": "ºC"
+    },
+    {
+      "tagName": "EC211_EATE01",
+      "name": "Temperatura ambiente",
+      "units": "ºC"
+    },
+    {
+      "tagName": "EC211_EATU01",
+      "name": "Turbidez",
+      "units": "FAU"
+    }
+  ],
+  "selectedTagName": [
+    "EC211_EAPH01"
+  ],
+  "unitsByTag": {
+    "EC211_EAPH01": "pH"
+  },
+  "points": [
+    {
+      "tagName": "EC211_EAPH01",
+      "units": "pH",
+      "name": "pH",
+      "points": [
+        {
+          "timeStamp": 1796256000,
+          "value": 8.22
+        },
+        {
+          "timeStamp": 1796259600,
+          "value": 8.21
+        },
+        {
+          "timeStamp": 1796263200,
+          "value": 8.21
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "maxCustomRangeDays": 730,
+    "cappedToToday": false,
+    "granularity": "hour"
+  }
+}

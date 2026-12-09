@@ -70,20 +70,73 @@ async function fetchSirca(url) {
     return data;
 }
 
-// Maps SIRCA's /gauges list to the keys the old SAIH stations table produced,
-// so API consumers and the views keep working unchanged.
-export function parseStations(data) {
+// SIRCA's measurement networks, by the prefix of their station ids.
+const NETWORKS = {
+    EA: { path: 'gauges', tipo: 'Aforo' },
+    EM: { path: 'reservoirs', tipo: 'Embalse' },
+    PZ: { path: 'piezometers', tipo: 'Piezómetro' },
+    EC: { path: 'saica', tipo: 'Calidad del agua' },
+};
+export const NETWORK_PREFIXES = Object.keys(NETWORKS);
+
+function networkOf(stationId) {
+    const prefix = String(stationId).slice(0, 2).toUpperCase();
+    // hasOwn: "__proto__" and the like are not networks.
+    if (!Object.hasOwn(NETWORKS, prefix)) throw new NotFoundError(`Station "${stationId}" not found`);
+    return NETWORKS[prefix];
+}
+
+// "Oxígeno disuelto" → "oxigeno-disuelto": the URL name of a measurement.
+export function slugify(name) {
+    return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+// SIRCA writes "no such level" as null or as this number.
+const NO_LEVEL = -777;
+
+// Gauges and reservoirs have three rising levels (warning1..3). Water quality
+// has two, on both sides of the normal range (warning2/3 Low and High).
+export function parseThresholds(levels) {
+    const result = {};
+    for (const [key, level] of [
+        ['yellow', levels?.warning1],
+        ['orange', levels?.warning2 ?? levels?.warning2High],
+        ['red', levels?.warning3 ?? levels?.warning3High],
+        ['orangeLow', levels?.warning2Low],
+        ['redLow', levels?.warning3Low],
+    ]) {
+        if (level != null && level !== NO_LEVEL) result[key] = level;
+    }
+    return Object.keys(result).length > 0 ? result : null;
+}
+
+// none | yellow | orange | red. A missing level compares false.
+export function alertLevel(value, thresholds) {
+    if (!thresholds || typeof value !== 'number') return 'none';
+    if (value >= thresholds.red || value <= thresholds.redLow) return 'red';
+    if (value >= thresholds.orange || value <= thresholds.orangeLow) return 'orange';
+    if (value >= thresholds.yellow) return 'yellow';
+    return 'none';
+}
+
+// Maps a SIRCA station list to the keys the old SAIH stations table produced,
+// so API consumers and the views keep working unchanged. Gauges and
+// reservoirs carry river and province at the top level; piezometers and
+// water quality stations inside geographicData.
+export function parseStations(data, tipo = 'Aforo') {
     if (!Array.isArray(data)) {
-        parserLog.warn('SIRCA gauges response is not a list — API may have changed');
+        parserLog.warn({ tipo }, 'SIRCA station list is not a list — API may have changed');
         return [];
     }
 
     return data.map(station => ({
-        Tipo: 'Aforo',
-        'Descripción': `${station.name}, ${station.code}`,
-        'Río': station.river,
-        Subcuenca: station.watershed,
-        Provincia: station.province,
+        Tipo: tipo,
+        // Water quality names already end with the code.
+        'Descripción': station.name.endsWith(station.code) ? station.name : `${station.name}, ${station.code}`,
+        'Río': station.river ?? station.geographicData?.river,
+        // A piezometer has no river: its groundwater body goes here.
+        Subcuenca: station.watershed ?? station.geographicData?.waterBody,
+        Provincia: station.province ?? station.geographicData?.province,
         stationId: station.id,
         // none | yellow | orange | red
         alertLevel: station.alertLevel,
@@ -94,25 +147,24 @@ export function parseStations(data) {
 // two historical endpoints: gauges (nivel, caudal, temperatura ambiente) and
 // rain-gauges (pluviometría, temperatura ambiente again). The warning
 // thresholds come from the station record (/gauges/:id), keyed by tagName.
-export function parseStationDetail(gauge, rain, station) {
+// The other networks have a single historical endpoint, named by `source`.
+export function parseStationDetail(gauge, rain, station, source = 'gauges') {
     const result = [];
     const thresholds = new Map((station?.realtimeData ?? []).map(item => [item.id, item.thresholds]));
 
-    for (const [source, data] of [['gauges', gauge], ['rain-gauges', rain]]) {
+    for (const [endpoint, data] of [[source, gauge], ['rain-gauges', rain]]) {
         for (const metric of data?.metrics ?? []) {
             const type = metric.name.toLowerCase();
             // Temperatura ambiente is listed by both endpoints with the same tag.
             if (result.some(item => item.type === type)) continue;
 
-            // Metrics without warning levels (e.g. temperatura) come with nulls.
-            const levels = thresholds.get(metric.tagName);
-
             result.push({
                 type,
-                url: `${baseURL}/${source}/${encodeURIComponent(data.stationId)}/historical?tagName=${encodeURIComponent(metric.tagName)}`,
-                thresholds: levels?.warning1 != null
-                    ? { yellow: levels.warning1, orange: levels.warning2, red: levels.warning3 }
-                    : null
+                slug: slugify(metric.name),
+                units: metric.units,
+                url: `${baseURL}/${endpoint}/${encodeURIComponent(data.stationId)}/historical?tagName=${encodeURIComponent(metric.tagName)}`,
+                // Metrics without warning levels (e.g. temperatura) come with nulls.
+                thresholds: parseThresholds(thresholds.get(metric.tagName))
             });
         }
     }
@@ -149,20 +201,60 @@ export function parseStationAforoType(data) {
         });
 }
 
-export async function getAllStationsAforo() {
-    // Let NotFoundError/UpstreamTimeoutError (and any other error) propagate to the caller.
-    return parseStations(await fetchSirca(`${baseURL}/gauges`));
+// Readings older than this, counted from the newest one of the station, are
+// dead sensors: reservoirs list weather values last updated years ago.
+const STALE_MS = 2 * 86400000;
+
+// Current readings of a station record (/gauges/:id and its siblings), each
+// with its alert level; the station takes the worst one.
+export function parseStationNow(record, tipo) {
+    const readings = (record?.realtimeData ?? [])
+        .filter(item => item.datetime && typeof item.value === 'number');
+    const latest = Math.max(...readings.map(item => Date.parse(item.datetime)));
+    const metrics = readings
+        .filter(item => latest - Date.parse(item.datetime) < STALE_MS)
+        .map(item => ({
+            name: item.name,
+            slug: slugify(item.name),
+            value: item.value,
+            units: item.units,
+            level: alertLevel(item.value, parseThresholds(item.thresholds)),
+        }));
+
+    return {
+        stationId: record.id,
+        name: record.name,
+        tipo,
+        updated: metrics.length > 0 ? new Date(latest).toISOString() : null,
+        level: ['red', 'orange', 'yellow'].find(level => metrics.some(metric => metric.level === level)) ?? 'none',
+        metrics,
+    };
 }
 
+export async function getStationNow(stationId) {
+    const { path, tipo } = networkOf(stationId);
+    return parseStationNow(await fetchSirca(`${baseURL}/${path}/${stationId}`), tipo);
+}
+
+// Station list of one network, by id prefix (EA, EM, PZ, EC).
+export async function getStations(prefix) {
+    const { path, tipo } = networkOf(prefix);
+    // Let NotFoundError/UpstreamTimeoutError (and any other error) propagate to the caller.
+    return parseStations(await fetchSirca(`${baseURL}/${path}`), tipo);
+}
+
+export const getAllStationsAforo = () => getStations('EA');
+
 export async function getStationDetail(stationId) {
+    const { path } = networkOf(stationId);
     // An unknown station is a 404 on all three; a gauge without rain gauge
-    // answers 200 with no metrics.
-    const [gauge, rain, station] = await Promise.all([
-        fetchSirca(`${baseURL}/gauges/${stationId}/historical`),
-        fetchSirca(`${baseURL}/rain-gauges/${stationId}/historical`),
-        fetchSirca(`${baseURL}/gauges/${stationId}`)
+    // answers 200 with no metrics. Only gauges share their site with one.
+    const [main, rain, station] = await Promise.all([
+        fetchSirca(`${baseURL}/${path}/${stationId}/historical`),
+        path === 'gauges' ? fetchSirca(`${baseURL}/rain-gauges/${stationId}/historical`) : null,
+        fetchSirca(`${baseURL}/${path}/${stationId}`)
     ]);
-    const details = parseStationDetail(gauge, rain, station);
+    const details = parseStationDetail(main, rain, station, path);
 
     if (details.length === 0) {
         sircaLog.debug({ stationId }, 'SIRCA responded but station has no metrics');
@@ -175,8 +267,8 @@ export async function getStationDetail(stationId) {
 // `details` is the result of getStationDetail(): the caller caches it, so two
 // types of one station do not fetch its metric lists twice.
 export async function getStationAforoType(details, type) {
-    // Find the entry matching the requested type
-    const typeEntry = details.find(item => item.type === type.toLowerCase());
+    // Find the entry matching the requested type, by slug or by SIRCA name
+    const typeEntry = details.find(item => item.slug === type || item.type === type.toLowerCase());
 
     if (!typeEntry) {
         throw new NotFoundError(`Type "${type}" not found for this station`);
