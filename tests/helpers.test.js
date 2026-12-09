@@ -530,6 +530,22 @@ test('GET /graph/:id/:type rejects unknown type', async (t) => {
     t.truthy(res.body.error);
 });
 
+test.serial('GET /graph/:id/:type gives the chart the warning thresholds of that measurement', async (t) => {
+    const stub = stubSirca({ ...EA013_ROUTES, ...EA000_ROUTES });
+
+    try {
+        const nivel = await request(app).get('/graph/EA013/nivel');
+        t.is(nivel.status, 200);
+        t.true(nivel.text.includes('const THRESHOLDS = {"yellow":3.7,"orange":4.4,"red":5.35};'));
+
+        // Temperatura has no warning levels.
+        const temperatura = await request(app).get('/graph/EA000/temperatura');
+        t.true(temperatura.text.includes('const THRESHOLDS = null;'));
+    } finally {
+        stub.restore();
+    }
+});
+
 test.serial('GET /graph/:id/:type renders graph for temperatura', async (t) => {
     const stub = stubSirca(EA000_ROUTES);
 

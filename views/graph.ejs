@@ -621,6 +621,24 @@
                          TYPE_SLUG === 'temperatura'  ? '210, 153, 34'  :
                          TYPE_SLUG === 'pluviometria' ? '240, 136, 62'  : '188, 140, 255';
 
+      // Warning levels of SIRCA. Datasets (unlike the P5 line) so the Y axis
+      // grows to show them; clicking one in the legend hides it and rescales.
+      const THRESHOLDS = <%- JSON.stringify(thresholds).replace(/</g, '\\u003c') %>;
+      const thresholdDatasets = !allPoints.length ? [] : [
+        ['yellow', 'Aviso amarillo', '210, 153, 34'],
+        ['orange', 'Aviso naranja',  '240, 136, 62'],
+        ['red',    'Aviso rojo',     '248, 81, 73'],
+      ].filter(([level]) => typeof THRESHOLDS?.[level] === 'number').map(([level, label, rgb]) => ({
+        label: `${label} (${THRESHOLDS[level]}${UNIT ? ' ' + UNIT : ''})`,
+        data: [allPoints[0], allPoints.at(-1)].map(point => ({ x: point.x, y: THRESHOLDS[level] })),
+        borderColor: `rgb(${rgb})`,
+        borderWidth: 1.5,
+        borderDash: [6, 4],
+        pointRadius: 0,
+        pointHoverRadius: 0,
+        fill: false,
+      }));
+
       const P5_LINE_PLUGIN = {
         id: 'p5line',
         afterDraw(chart) {
@@ -664,7 +682,7 @@
             pointHoverBackgroundColor: `rgb(${ACCENT_RGB})`,
             pointHoverBorderColor: '#161b22',
             pointHoverBorderWidth: 2,
-          }]
+          }, ...thresholdDatasets]
         },
         options: {
           responsive: true,
@@ -695,6 +713,8 @@
               bodyColor: '#e6edf3',
               titleFont: { family: 'Inter, sans-serif', size: 11, weight: '500' },
               bodyFont:  { family: 'Inter, sans-serif', size: 13, weight: '600' },
+              // Only the measurement: the warning levels are already in the legend.
+              filter: item => item.datasetIndex === 0,
               callbacks: {
                 title(ctx) {
                   return new Date(ctx[0].parsed.x).toLocaleString('es-ES', {

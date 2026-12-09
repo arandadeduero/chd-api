@@ -132,7 +132,10 @@ app.get('/graph/:id', async (req, res) => {
 
 app.get(['/graph/:id/:type', '/station/aforo/:id/:type/graph'], async (req, res) => {
     const { id, type } = req.params;
+    // Detail first: the series needs it too and then finds it already cached.
+    const detail = await stationDetail(id);
     const chartData = await stationSeries(id, type);
+    const thresholds = detail.find(item => item.type === TYPE_SLUG_MAP[type])?.thresholds ?? null;
 
     const values = chartData.map(item => item.v);
     const hasData = values.length > 0;
@@ -146,7 +149,7 @@ app.get(['/graph/:id/:type', '/station/aforo/:id/:type/graph'], async (req, res)
         endDate: chartData.at(-1)?.d || 'N/A'
     };
 
-    res.render('graph', { stationId: id, type: TYPE_SLUG_MAP[type], typeSlug: type, chartData, stats });
+    res.render('graph', { stationId: id, type: TYPE_SLUG_MAP[type], typeSlug: type, chartData, stats, thresholds });
 });
 
 app.get('/station/aforo/all', async (req, res) => {
