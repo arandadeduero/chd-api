@@ -1,0 +1,23 @@
+index.js
+  s_54affd25330eb0::t_0d160418f1ebae 194-198
+openapi.js
+  s_54affd25330eb0::t_5c43fe3ab5a755 155-197
+tests/helpers.test.js
+  s_54affd25330eb0::t_5717f2e2fe9169 555-572
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2ffb2acac25ff483f2580cfd0dadce6cda04f45f",
+  "prompts": {},
+  "sessions": {
+    "s_54affd25330eb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18baa085-41dd-4b8d-b538-ce93222cfcf2",
+        "model": "unknown"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
