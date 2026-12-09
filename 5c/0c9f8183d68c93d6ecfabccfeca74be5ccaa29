@@ -1,0 +1,45 @@
+helpers.js
+  s_54affd25330eb0::t_d399c217200563 239-266
+tests/helpers.test.js
+  s_54affd25330eb0::t_57189f0029068b 515,535-543,545-554
+  s_54affd25330eb0::t_198bd8b89f0aaf 544
+  s_54affd25330eb0::t_d399c217200563 12,498-514
+  s_54affd25330eb0::t_5f32aa8869dfec 516
+README.md
+  s_54affd25330eb0::t_a3b496ecaa5386 20
+views/station.ejs
+  s_54affd25330eb0::t_57189f0029068b 220-223,297
+glossary.js
+  s_54affd25330eb0::t_57189f0029068b 1-39
+views/home.ejs
+  s_54affd25330eb0::t_d399c217200563 282
+  s_54affd25330eb0::t_57189f0029068b 286,298-306
+  s_54affd25330eb0::t_be820a8df93645 307
+views/graph.ejs
+  s_54affd25330eb0::t_198bd8b89f0aaf 335
+  s_54affd25330eb0::t_57189f0029068b 332-334,336-338
+views/stations.ejs
+  s_54affd25330eb0::t_57189f0029068b 184-188
+index.js
+  s_54affd25330eb0::t_d399c217200563 5,67,85-90,120,122-126
+  s_54affd25330eb0::t_57189f0029068b 9,20-22
+  s_54affd25330eb0::t_324ae3f584aacf 23
+views/base-style.ejs
+  s_54affd25330eb0::t_57189f0029068b 134-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5c0c9f8183d68c93d6ecfabccfeca74be5ccaa29",
+  "prompts": {},
+  "sessions": {
+    "s_54affd25330eb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18baa085-41dd-4b8d-b538-ce93222cfcf2",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
