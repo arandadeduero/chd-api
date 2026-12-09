@@ -36,7 +36,7 @@ export const openapiSpec = {
         description:
             'API REST para consultar datos de la Confederación Hidrográfica del Duero (CHD) desde el portal SIRCA Duero.',
         contact: { name: 'Guillermo López', url: 'https://github.com/arandadeduero/chd-api' },
-        license: { name: 'ISC' },
+        license: { name: 'EUPL-1.2', url: 'https://eupl.eu/1.2/es/' },
     },
     externalDocs: {
         description: 'Repositorio en GitHub',

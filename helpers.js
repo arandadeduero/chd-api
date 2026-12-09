@@ -1,11 +1,4 @@
-import axios from 'axios';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc.js';
-import timezone from 'dayjs/plugin/timezone.js';
 import { logger } from './logger.js';
-
-dayjs.extend(utc);
-dayjs.extend(timezone);
 
 const sircaLog = logger.child({ module: 'sirca' });
 const parserLog = logger.child({ module: 'parser' });
@@ -61,37 +54,41 @@ export class UpstreamTimeoutError extends Error {
     }
 }
 
-function isTimeoutError(error) {
-    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-        return true;
-    }
-    // When our timeout fires after response headers were already received
-    // (upstream slow to finish sending the body), axios/follow-redirects abort
-    // the response stream instead of raising ECONNABORTED. Same root cause.
-    return error.code === 'ERR_BAD_RESPONSE' && error.message === 'stream has been aborted';
-}
-
+// Returns the parsed JSON body.
 async function fetchSirca(url) {
     const startedAt = Date.now();
     sircaLog.debug({ url }, 'Requesting SIRCA');
+
+    let response;
+    let data;
     try {
-        const response = await axios.get(url, { timeout: REQUEST_TIMEOUT_MS });
-        sircaLog.info({ url, status: response.status, elapsedMs: Date.now() - startedAt }, 'SIRCA responded');
-        return response;
+        // The signal also covers reading the body, not just the headers.
+        response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        if (response.ok) data = await response.json();
+        // An unread body would keep the connection busy.
+        else await response.body?.cancel();
     } catch (error) {
         const elapsedMs = Date.now() - startedAt;
-        if (isTimeoutError(error)) {
+        if (error.name === 'TimeoutError') {
             // Treat as a recoverable, expected failure mode rather than a bug on our side.
-            sircaLog.warn({ url, elapsedMs, code: error.code, message: error.message }, 'SIRCA did not respond in time');
+            sircaLog.warn({ url, elapsedMs }, 'SIRCA did not respond in time');
             throw new UpstreamTimeoutError(`SIRCA did not respond within ${REQUEST_TIMEOUT_MS / 1000}s: ${url}`);
         }
-        if (error.response?.status === 404) {
-            sircaLog.debug({ url, status: 404 }, 'SIRCA resource not found');
-            throw new NotFoundError(`Not found upstream: ${url}`);
-        }
-        sircaLog.error({ url, elapsedMs, code: error.code ?? error.name, message: error.message }, 'SIRCA request failed');
+        sircaLog.error({ url, elapsedMs, code: error.cause?.code ?? error.name, message: error.message }, 'SIRCA request failed');
         throw error;
     }
+
+    const elapsedMs = Date.now() - startedAt;
+    if (response.status === 404) {
+        sircaLog.debug({ url, status: 404 }, 'SIRCA resource not found');
+        throw new NotFoundError(`Not found upstream: ${url}`);
+    }
+    if (!response.ok) {
+        sircaLog.error({ url, elapsedMs, status: response.status }, 'SIRCA request failed');
+        throw new Error(`SIRCA responded ${response.status}: ${url}`);
+    }
+    sircaLog.info({ url, status: response.status, elapsedMs }, 'SIRCA responded');
+    return data;
 }
 
 // Maps SIRCA's /gauges list to the keys the old SAIH stations table produced,
@@ -126,13 +123,24 @@ export function parseStationDetail(gauge, rain) {
 
             result.push({
                 type,
-                url: `${baseURL}/${source}/${data.stationId}/historical?tagName=${encodeURIComponent(metric.tagName)}`
+                url: `${baseURL}/${source}/${encodeURIComponent(data.stationId)}/historical?tagName=${encodeURIComponent(metric.tagName)}`
             });
         }
     }
 
     return result;
 }
+
+// en-GB gives "07/12/2026, 01:00"; the comma is dropped below.
+const madridFormat = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+});
 
 // Expects a historical response requested for a single tagName.
 export function parseStationAforoType(data) {
@@ -142,20 +150,19 @@ export function parseStationAforoType(data) {
         .filter(point => typeof point.value === 'number')
         .map(point => {
             // SIRCA timestamps are Unix seconds (UTC).
-            const date = dayjs.unix(point.timeStamp);
+            const date = new Date(point.timeStamp * 1000);
 
             return {
-                d: date.tz('Europe/Madrid').format('DD/MM/YYYY HH:mm'),
+                d: madridFormat.format(date).replace(',', ''),
                 v: point.value,
-                '@timestamp': date.utc().format('YYYY-MM-DDTHH:mm:ss.SSS[Z]')
+                '@timestamp': date.toISOString()
             };
         });
 }
 
 export async function getAllStationsAforo() {
     // Let NotFoundError/UpstreamTimeoutError (and any other error) propagate to the caller.
-    const response = await fetchSirca(`${baseURL}/gauges`);
-    return parseStations(response.data);
+    return parseStations(await fetchSirca(`${baseURL}/gauges`));
 }
 
 export async function getStationDetail(stationId) {
@@ -171,7 +178,7 @@ export async function getStationDetail(stationId) {
         fetchSirca(`${baseURL}/gauges/${stationId}/historical`),
         fetchSirca(`${baseURL}/rain-gauges/${stationId}/historical`)
     ]);
-    const details = parseStationDetail(gauge.data, rain.data);
+    const details = parseStationDetail(gauge, rain);
 
     if (details.length === 0) {
         sircaLog.debug({ stationId }, 'SIRCA responded but station has no metrics');
@@ -193,11 +200,11 @@ export async function getStationAforoType(stationId, type) {
         throw new NotFoundError(`Type "${type}" not found for station ${stationId}`);
     }
 
-    // SIRCA reads from/to as UTC dates.
-    const to = dayjs.utc();
-    const from = to.subtract(HISTORY_DAYS, 'day');
-    const response = await fetchSirca(
-        `${typeEntry.url}&period=custom&from=${from.format('YYYY-MM-DD')}&to=${to.format('YYYY-MM-DD')}`
+    // SIRCA reads from/to as UTC dates (YYYY-MM-DD).
+    const to = new Date();
+    const from = new Date(to.getTime() - HISTORY_DAYS * 86400000);
+    const day = (date) => date.toISOString().slice(0, 10);
+    return parseStationAforoType(
+        await fetchSirca(`${typeEntry.url}&period=custom&from=${day(from)}&to=${day(to)}`)
     );
-    return parseStationAforoType(response.data);
 }

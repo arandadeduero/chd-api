@@ -3,7 +3,6 @@ import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import sinon from 'sinon';
-import axios from 'axios';
 import request from 'supertest';
 import {
     parseStations,
@@ -37,19 +36,19 @@ const rainEA013 = fixture('rain-gauge-EA013-historical-empty.json');
 const gaugeEA000 = fixture('gauge-EA000-historical-temperatura.json');
 const rainEA000 = fixture('rain-gauge-EA000-historical-pluviometria.json');
 
-// Stubs axios.get, answering each request with the fixture of the first route
+// Stubs fetch, answering each request with the fixture of the first route
 // whose key is contained in the URL; anything else is an upstream 404.
 function stubSirca(routes) {
-    return sinon.stub(axios, 'get').callsFake(async (url) => {
+    return sinon.stub(globalThis, 'fetch').callsFake(async (url) => {
         const key = Object.keys(routes).find((route) => url.includes(route));
-        if (!key) {
-            const error = new Error('Request failed with status code 404');
-            error.response = { status: 404 };
-            throw error;
-        }
-        return { status: 200, data: routes[key] };
+        return key
+            ? Response.json(routes[key])
+            : Response.json({ message: 'Not found', statusCode: 404 }, { status: 404 });
     });
 }
+
+// What fetch rejects with when AbortSignal.timeout() fires.
+const timeoutError = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError');
 
 // EA013 has no rain gauge; EA000 shares its site with one.
 const EA013_ROUTES = { '/api/gauges/EA013/': gaugeEA013, '/api/rain-gauges/EA013/': rainEA013 };
@@ -141,9 +140,9 @@ test('parseStationAforoType extracts temperatura and pluviometría series', (t) 
     t.is(parseStationAforoType(rainEA000)[0].v, 0);
 });
 
-// Tests for async functions with mocked axios - Error cases (these properly test error handling)
+// Tests for async functions with mocked fetch - Error cases (these properly test error handling)
 test.serial('getAllStationsAforo propagates network errors', async (t) => {
-    const stub = sinon.stub(axios, 'get').rejects(new Error('Network error'));
+    const stub = sinon.stub(globalThis, 'fetch').rejects(new Error('Network error'));
 
     try {
         await t.throwsAsync(() => getAllStationsAforo(), { message: 'Network error' });
@@ -153,7 +152,7 @@ test.serial('getAllStationsAforo propagates network errors', async (t) => {
 });
 
 test.serial('getStationDetail propagates network errors', async (t) => {
-    const stub = sinon.stub(axios, 'get').rejects(new Error('Station not found'));
+    const stub = sinon.stub(globalThis, 'fetch').rejects(new Error('Station not found'));
 
     try {
         await t.throwsAsync(() => getStationDetail('invalid'), { message: 'Station not found' });
@@ -163,7 +162,7 @@ test.serial('getStationDetail propagates network errors', async (t) => {
 });
 
 test.serial('getStationAforoType propagates network errors', async (t) => {
-    const stub = sinon.stub(axios, 'get').rejects(new Error('Data not available'));
+    const stub = sinon.stub(globalThis, 'fetch').rejects(new Error('Data not available'));
 
     try {
         await t.throwsAsync(() => getStationAforoType('aranda', 'nivel'), { message: 'Data not available' });
@@ -206,19 +205,30 @@ test.serial('getStationAforoType requests the last 90 days of the series', async
 
 test.serial('requests to SIRCA use a 60s timeout', async (t) => {
     const stub = stubSirca({ '/api/gauges': gauges });
+    const timeout = sinon.spy(AbortSignal, 'timeout');
 
     try {
         await getAllStationsAforo();
-        t.is(stub.firstCall.args[1].timeout, 60000);
+        t.true(timeout.calledOnceWithExactly(60000));
+        t.is(stub.firstCall.args[1].signal, timeout.firstCall.returnValue);
+    } finally {
+        timeout.restore();
+        stub.restore();
+    }
+});
+
+test.serial('getAllStationsAforo fails when SIRCA answers with a server error', async (t) => {
+    const stub = sinon.stub(globalThis, 'fetch').resolves(new Response('Bad Gateway', { status: 502 }));
+
+    try {
+        await t.throwsAsync(() => getAllStationsAforo(), { message: /SIRCA responded 502/ });
     } finally {
         stub.restore();
     }
 });
 
 test.serial('getAllStationsAforo throws UpstreamTimeoutError when SIRCA does not answer in time', async (t) => {
-    const timeoutError = new Error('timeout of 6000ms exceeded');
-    timeoutError.code = 'ECONNABORTED';
-    const stub = sinon.stub(axios, 'get').rejects(timeoutError);
+    const stub = sinon.stub(globalThis, 'fetch').rejects(timeoutError());
 
     try {
         const err = await t.throwsAsync(() => getAllStationsAforo());
@@ -230,9 +240,7 @@ test.serial('getAllStationsAforo throws UpstreamTimeoutError when SIRCA does not
 });
 
 test.serial('GET /station/aforo/all returns 500 when SIRCA times out', async (t) => {
-    const timeoutError = new Error('timeout of 6000ms exceeded');
-    timeoutError.code = 'ECONNABORTED';
-    const stub = sinon.stub(axios, 'get').rejects(timeoutError);
+    const stub = sinon.stub(globalThis, 'fetch').rejects(timeoutError());
 
     try {
         const res = await request(app).get('/station/aforo/all');
@@ -242,27 +250,8 @@ test.serial('GET /station/aforo/all returns 500 when SIRCA times out', async (t)
     }
 });
 
-test.serial('getAllStationsAforo throws UpstreamTimeoutError when the response stream is aborted mid-download', async (t) => {
-    // axios reports a timeout that fires after response headers were already
-    // received (upstream slow to finish the body) as a stream abort rather than
-    // ECONNABORTED — see helpers.js isTimeoutError().
-    const streamAbortedError = new Error('stream has been aborted');
-    streamAbortedError.code = 'ERR_BAD_RESPONSE';
-    const stub = sinon.stub(axios, 'get').rejects(streamAbortedError);
-
-    try {
-        const err = await t.throwsAsync(() => getAllStationsAforo());
-        t.true(err instanceof UpstreamTimeoutError);
-        t.is(err.statusCode, 500);
-    } finally {
-        stub.restore();
-    }
-});
-
-test.serial('GET /graph/:id returns 500 (not an unhandled 500) when the response stream is aborted mid-download', async (t) => {
-    const streamAbortedError = new Error('stream has been aborted');
-    streamAbortedError.code = 'ERR_BAD_RESPONSE';
-    const stub = sinon.stub(axios, 'get').rejects(streamAbortedError);
+test.serial('GET /graph/:id returns 500 with a clear message when SIRCA times out', async (t) => {
+    const stub = sinon.stub(globalThis, 'fetch').rejects(timeoutError());
 
     try {
         const res = await request(app).get('/graph/EA153');
@@ -413,6 +402,24 @@ test('GET /api-docs serves the Swagger UI', async (t) => {
     t.regex(res.text, /swagger-ui/);
 });
 
+test('GET /sirca-docs documents the upstream SIRCA API without replacing our own docs', async (t) => {
+    const spec = await request(app).get('/sirca-openapi.json');
+    t.is(spec.status, 200);
+    t.is(spec.body.servers[0].url, 'https://sirca.chduero.es/api');
+    t.truthy(spec.body.paths['/gauges/{id}/historical']);
+
+    const page = await request(app).get('/sirca-docs/');
+    t.is(page.status, 200);
+    t.regex(page.text, /swagger-ui/);
+
+    // Each Swagger UI must load its own spec.
+    const sircaInit = await request(app).get('/sirca-docs/swagger-ui-init.js');
+    const ownInit = await request(app).get('/api-docs/swagger-ui-init.js');
+    t.regex(sircaInit.text, /SIRCA Duero \(no oficial\)/);
+    t.notRegex(ownInit.text, /SIRCA Duero \(no oficial\)/);
+    t.regex(ownInit.text, /\/station\/aforo\/all/);
+});
+
 test('GET /station/aforo/:id/:type rejects invalid type', async (t) => {
     const res = await request(app).get('/station/aforo/EA013/unknown');
     t.is(res.status, 400);
@@ -461,6 +468,29 @@ test.serial('GET /station/aforo/:id/:type returns data for pluviometria slug', a
         t.true(Array.isArray(res.body));
         t.true(res.body.length > 0);
         t.is(res.body[0].v, 0);
+    } finally {
+        stub.restore();
+    }
+});
+
+test('GET /station/aforo/:id/:type rejects names inherited from Object.prototype', async (t) => {
+    const res = await request(app).get('/station/aforo/EA013/constructor');
+    t.is(res.status, 400);
+});
+
+test.serial('concurrent requests for the same station share one call to SIRCA, whatever the case of the id', async (t) => {
+    const stub = stubSirca({ '/api/gauges/EA002/': gaugeEA013, '/api/rain-gauges/EA002/': rainEA013 });
+
+    try {
+        const [upper, lower] = await Promise.all([
+            request(app).get('/station/aforo/EA002'),
+            request(app).get('/station/aforo/ea002')
+        ]);
+        t.is(upper.status, 200);
+        t.deepEqual(lower.body, upper.body);
+        // One request to gauges + one to rain-gauges, not two of each.
+        t.is(stub.callCount, 2);
+        t.true(stub.firstCall.args[0].includes('/EA002/'));
     } finally {
         stub.restore();
     }

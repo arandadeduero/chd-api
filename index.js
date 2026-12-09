@@ -1,21 +1,20 @@
 import express from 'express';
 import pinoHttp from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
+import path from 'node:path';
 import { getAllStationsAforo, getStationDetail, getStationAforoType, NotFoundError, UpstreamTimeoutError } from './helpers.js';
 import { openapiSpec } from './openapi.js';
+import { sircaOpenapiSpec } from './sirca-openapi.js';
 import { logger } from './logger.js';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.disable('x-powered-by');
+
 // Set up EJS as template engine
 app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+app.set('views', path.join(import.meta.dirname, 'views'));
 
 // One line per request (method, url, status, response time) — level follows
 // the status code so a healthy /health poll doesn't drown out real problems.
@@ -32,31 +31,29 @@ app.use(pinoHttp({
     },
 }));
 
-// Middleware
-app.use(express.json());
-
-// Simple in-memory TTL cache
+// In-memory TTL cache. It stores the promise, so concurrent requests for the
+// same key share a single call to SIRCA. Keys only come from real stations
+// (see the `id` param below), so it stays small without eviction.
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const cache = new Map();
 
-function cacheGet(key) {
+function cached(key, load) {
     const entry = cache.get(key);
-    if (!entry) return null;
-    if (Date.now() - entry.ts > CACHE_TTL_MS) {
-        cache.delete(key);
-        return null;
-    }
-    return entry.value;
-}
+    if (entry && Date.now() - entry.ts <= CACHE_TTL_MS) return entry.value;
 
-function cacheSet(key, value) {
+    const value = load();
     cache.set(key, { value, ts: Date.now() });
+    // Failures are not cached: the next request retries.
+    value.catch(() => cache.delete(key));
+    return value;
 }
 
-// Input validation helpers
-const STATION_ID_RE = /^[A-Za-z0-9_-]{1,20}$/;
+const allStations = () => cached('all_stations', getAllStationsAforo);
+const stationDetail = (id) => cached(`station_${id}`, () => getStationDetail(id));
+const stationSeries = (id, type) =>
+    cached(`station_${id}_${type}`, () => getStationAforoType(id, TYPE_SLUG_MAP[type]));
 
-// Map URL-safe slugs → exact scraped type strings (lowercase)
+// Map URL-safe slugs → exact SIRCA metric names (lowercase)
 const TYPE_SLUG_MAP = {
     'nivel':         'nivel',
     'caudal':        'caudal',
@@ -64,19 +61,29 @@ const TYPE_SLUG_MAP = {
     'pluviometria':  'pluviometría',
 };
 
-function validateStationId(id) {
-    return STATION_ID_RE.test(id);
-}
+// Input validation, shared by every route with these params.
+const STATION_ID_RE = /^[A-Za-z0-9_-]{1,20}$/;
 
-function validateType(slug) {
-    return slug.toLowerCase() in TYPE_SLUG_MAP;
-}
+app.param('id', (req, res, next, id) => {
+    if (!STATION_ID_RE.test(id)) {
+        return res.status(400).json({ error: 'Invalid station id' });
+    }
+    // SIRCA ignores case: one spelling per station keeps the caches bounded.
+    req.params.id = id.toUpperCase();
+    next();
+});
 
-function resolveType(slug) {
-    return TYPE_SLUG_MAP[slug.toLowerCase()] ?? null;
-}
+app.param('type', (req, res, next, type) => {
+    const slug = type.toLowerCase();
+    // hasOwn, not `in`: "constructor" must not pass as a type.
+    if (!Object.hasOwn(TYPE_SLUG_MAP, slug)) {
+        return res.status(400).json({ error: `Invalid type. Allowed: ${Object.keys(TYPE_SLUG_MAP).join(', ')}` });
+    }
+    req.params.type = slug;
+    next();
+});
 
-// Routes
+// Routes. Express 5 forwards a rejected handler promise to the error handler.
 
 app.get('/', (req, res) => {
     res.render('home');
@@ -96,175 +103,62 @@ const swaggerUiOptions = {
         .swagger-ui .microlight { filter: invert(1) hue-rotate(180deg); }
     `,
 };
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openapiSpec, swaggerUiOptions));
+// serveFiles (not serve) so each Swagger UI keeps its own spec: with serve,
+// both pages would show whichever spec was set up last.
+app.use('/api-docs', swaggerUi.serveFiles(openapiSpec, swaggerUiOptions), swaggerUi.setup(openapiSpec, swaggerUiOptions));
 
-app.get('/graph', async (req, res, next) => {
-    try {
-        const cached = cacheGet('all_stations');
-        const stations = cached ?? await getAllStationsAforo();
-        if (!cached) cacheSet('all_stations', stations);
-        res.render('stations', { stations });
-    } catch (err) {
-        next(err);
-    }
+// Unofficial docs of the upstream SIRCA API this service reads from.
+app.get('/sirca-openapi.json', (req, res) => {
+    res.json(sircaOpenapiSpec);
 });
-
-app.get('/graph/:id', async (req, res, next) => {
-    try {
-        const { id } = req.params;
-        if (!validateStationId(id)) {
-            return res.status(400).json({ error: 'Invalid station id' });
-        }
-
-        // Get station info from the list
-        const allCached = cacheGet('all_stations');
-        const allStations = allCached ?? await getAllStationsAforo();
-        if (!allCached) cacheSet('all_stations', allStations);
-        const stationInfo = allStations.find(s => s.stationId === id.toUpperCase()) || null;
-
-        const cacheKey = `station_${id}`;
-        const cached = cacheGet(cacheKey);
-        const detail = cached ?? await getStationDetail(id);
-        if (!cached) cacheSet(cacheKey, detail);
-
-        res.render('station', { stationId: id, stationInfo, detail, typeSlugMap: TYPE_SLUG_MAP });
-    } catch (err) {
-        next(err);
-    }
-});
-
-app.get('/graph/:id/:type', async (req, res, next) => {
-    try {
-        const { id, type } = req.params;
-        if (!validateStationId(id)) {
-            return res.status(400).json({ error: 'Invalid station id' });
-        }
-        if (!validateType(type)) {
-            return res.status(400).json({ error: `Invalid type. Allowed: ${Object.keys(TYPE_SLUG_MAP).join(', ')}` });
-        }
-
-        const resolvedType = resolveType(type);
-        const cacheKey = `station_${id}_${type}`;
-        const cached = cacheGet(cacheKey);
-        const chartData = cached ?? await getStationAforoType(id, resolvedType);
-        if (!cached) cacheSet(cacheKey, chartData);
-
-        const values = chartData.map(item => item.v).filter(v => typeof v === 'number' && isFinite(v));
-        const hasData = values.length > 0;
-
-        const stats = {
-            total: chartData.length,
-            min: hasData ? Math.min(...values) : null,
-            max: hasData ? Math.max(...values) : null,
-            avg: hasData ? values.reduce((a, b) => a + b, 0) / values.length : null,
-            startDate: chartData[0]?.d || 'N/A',
-            endDate: chartData[chartData.length - 1]?.d || 'N/A'
-        };
-
-        res.render('graph', { stationId: id, type: resolvedType, typeSlug: type, chartData, stats });
-    } catch (err) {
-        next(err);
-    }
-});
+const sircaUiOptions = { ...swaggerUiOptions, customSiteTitle: 'SIRCA Duero (no oficial) · Docs' };
+app.use('/sirca-docs', swaggerUi.serveFiles(sircaOpenapiSpec, sircaUiOptions), swaggerUi.setup(sircaOpenapiSpec, sircaUiOptions));
 
 app.get('/health', (req, res) => {
     res.json({ status: 'ok', uptime: process.uptime() });
 });
 
-app.get('/station/aforo/all', async (req, res, next) => {
-    try {
-        const cached = cacheGet('all_stations');
-        if (cached) return res.json(cached);
-
-        const stations = await getAllStationsAforo();
-        cacheSet('all_stations', stations);
-        res.json(stations);
-    } catch (err) {
-        next(err);
-    }
+app.get('/graph', async (req, res) => {
+    res.render('stations', { stations: await allStations() });
 });
 
-app.get('/station/aforo/:id', async (req, res, next) => {
-    try {
-        const { id } = req.params;
-        if (!validateStationId(id)) {
-            return res.status(400).json({ error: 'Invalid station id' });
-        }
+app.get('/graph/:id', async (req, res) => {
+    const { id } = req.params;
+    const [stations, detail] = await Promise.all([allStations(), stationDetail(id)]);
+    const stationInfo = stations.find(s => s.stationId === id) || null;
 
-        const cacheKey = `station_${id}`;
-        const cached = cacheGet(cacheKey);
-        if (cached) return res.json(cached);
-
-        const detail = await getStationDetail(id);
-        cacheSet(cacheKey, detail);
-        res.json(detail);
-    } catch (err) {
-        next(err);
-    }
+    res.render('station', { stationId: id, stationInfo, detail, typeSlugMap: TYPE_SLUG_MAP });
 });
 
-app.get('/station/aforo/:id/:type', async (req, res, next) => {
-    try {
-        const { id, type } = req.params;
-        if (!validateStationId(id)) {
-            return res.status(400).json({ error: 'Invalid station id' });
-        }
-        if (!validateType(type)) {
-            return res.status(400).json({ error: `Invalid type. Allowed: ${Object.keys(TYPE_SLUG_MAP).join(', ')}` });
-        }
+app.get(['/graph/:id/:type', '/station/aforo/:id/:type/graph'], async (req, res) => {
+    const { id, type } = req.params;
+    const chartData = await stationSeries(id, type);
 
-        const resolvedType = resolveType(type);
-        const cacheKey = `station_${id}_${type}`;
-        const cached = cacheGet(cacheKey);
-        if (cached) return res.json(cached);
+    const values = chartData.map(item => item.v);
+    const hasData = values.length > 0;
 
-        const chartData = await getStationAforoType(id, resolvedType);
-        cacheSet(cacheKey, chartData);
-        res.json(chartData);
-    } catch (err) {
-        next(err);
-    }
+    const stats = {
+        total: chartData.length,
+        min: hasData ? Math.min(...values) : null,
+        max: hasData ? Math.max(...values) : null,
+        avg: hasData ? values.reduce((a, b) => a + b, 0) / values.length : null,
+        startDate: chartData[0]?.d || 'N/A',
+        endDate: chartData.at(-1)?.d || 'N/A'
+    };
+
+    res.render('graph', { stationId: id, type: TYPE_SLUG_MAP[type], typeSlug: type, chartData, stats });
 });
 
-app.get('/station/aforo/:id/:type/graph', async (req, res, next) => {
-    try {
-        const { id, type } = req.params;
-        if (!validateStationId(id)) {
-            return res.status(400).json({ error: 'Invalid station id' });
-        }
-        if (!validateType(type)) {
-            return res.status(400).json({ error: `Invalid type. Allowed: ${Object.keys(TYPE_SLUG_MAP).join(', ')}` });
-        }
+app.get('/station/aforo/all', async (req, res) => {
+    res.json(await allStations());
+});
 
-        const resolvedType = resolveType(type);
-        const cacheKey = `station_${id}_${type}`;
-        const cached = cacheGet(cacheKey);
-        const chartData = cached ?? await getStationAforoType(id, resolvedType);
-        if (!cached) cacheSet(cacheKey, chartData);
+app.get('/station/aforo/:id', async (req, res) => {
+    res.json(await stationDetail(req.params.id));
+});
 
-        // Calculate statistics safely
-        const values = chartData.map(item => item.v).filter(v => typeof v === 'number' && isFinite(v));
-        const hasData = values.length > 0;
-
-        const stats = {
-            total: chartData.length,
-            min: hasData ? Math.min(...values) : null,
-            max: hasData ? Math.max(...values) : null,
-            avg: hasData ? values.reduce((a, b) => a + b, 0) / values.length : null,
-            startDate: chartData[0]?.d || 'N/A',
-            endDate: chartData[chartData.length - 1]?.d || 'N/A'
-        };
-
-        res.render('graph', {
-            stationId: id,
-            type: resolvedType,
-            typeSlug: type,
-            chartData,
-            stats
-        });
-    } catch (err) {
-        next(err);
-    }
+app.get('/station/aforo/:id/:type', async (req, res) => {
+    res.json(await stationSeries(req.params.id, req.params.type));
 });
 
 // Error handler
@@ -284,11 +178,10 @@ app.use((err, req, res, _next) => {
     res.status(500).json({ error: 'Internal server error' });
 });
 
-export { app, TYPE_SLUG_MAP };
+export { app };
 
 // Start server only when run directly
-const isMain = process.argv[1] === fileURLToPath(import.meta.url);
-if (isMain) {
+if (import.meta.main) {
     app.listen(PORT, () => {
         logger.info({ port: PORT }, `CHD API server running on http://localhost:${PORT}`);
     });

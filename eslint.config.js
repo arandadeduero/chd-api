@@ -11,6 +11,8 @@ export default defineConfig([
     rules: {
       "no-new-func": "error",
       "no-eval": "error",
+      // Express error handlers need all four arguments.
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
   },
 ]);

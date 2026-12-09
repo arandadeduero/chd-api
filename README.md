@@ -31,15 +31,14 @@ Cada medición incluye la fecha en la zona horaria Europe/Madrid y en UTC.
 
 ## Tecnologías
 
+- **Node.js** 26 (LTS; mínimo 24) - `fetch` e `Intl` nativos para las peticiones y las zonas horarias
 - **Express** 5.x - Framework web
-- **Axios** 1.x - Cliente HTTP
-- **Day.js** 1.x - Manejo de fechas y zonas horarias
-- **EJS** 5.x - Motor de plantillas
+- **EJS** 7.x - Motor de plantillas
 - **Chart.js** 4.x - Visualización de gráficos con escala de tiempo
 - **Swagger UI** 5.x - Documentación interactiva de la API (OpenAPI 3.0)
 - **Pino** 10.x - Logging estructurado (`pino-http` para las peticiones)
 - **Ava** 8.x - Framework de testing
-- **c8** 11.x - Cobertura de código
+- **c8** 12.x - Cobertura de código
 
 ## Instalación
 
@@ -115,7 +114,7 @@ El proyecto utiliza GitHub Actions para ejecutar tests automáticamente:
 
 - En cada push a las ramas `main`, `master` o `develop`
 - En cada Pull Request hacia estas ramas
-- Tests en múltiples versiones de Node.js (22.x, 24.x y latest)
+- Tests en múltiples versiones de Node.js (24.x, 26.x y latest) y lint con ESLint
 - Generación de reportes de cobertura
 
 El workflow de CI se encuentra en `.github/workflows/ci.yml`.
@@ -133,6 +132,10 @@ Página de inicio con el listado de APIs y dashboards disponibles (enlaces direc
 ### GET /api-docs
 
 Documentación interactiva de la API generada con [Swagger UI](https://github.com/swagger-api/swagger-ui) a partir de la especificación OpenAPI 3.0 (`openapi.js`). Permite explorar cada endpoint, ver los esquemas de petición/respuesta y ejecutar peticiones reales ("Try it out") directamente desde el navegador.
+
+### GET /sirca-docs
+
+Documentación **no oficial** (Swagger UI) de la API JSON de SIRCA Duero de la que se obtienen los datos (`https://sirca.chduero.es/api`): aforos, pluviómetros, embalses, piezómetros, calidad del agua y avisos. La CHD no la documenta; está reconstruida a partir de las peticiones de su web y puede cambiar sin previo aviso. La especificación está en `sirca-openapi.js` y en `GET /sirca-openapi.json`.
 
 ### GET /openapi.json
 
@@ -276,6 +279,7 @@ chd-api/
 ├── views/
 │   └── graph.ejs                # Plantilla EJS para visualización
 ├── index.js                     # Servidor Express y rutas
+├── sirca-openapi.js             # OpenAPI no oficial de la API de SIRCA
 ├── helpers.js                   # Peticiones a SIRCA y conversión de sus respuestas
 ├── tests/
 │   ├── helpers.test.js          # Suite de tests

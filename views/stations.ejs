@@ -269,7 +269,7 @@
           </thead>
           <tbody>
             <% stations.forEach(function(s) { %>
-            <tr data-search="<%= [s.stationId, s['Descripción'], s['Río'], s['Subcuenca'], s['Provincia']].join(' ').toLowerCase() %>" onclick="window.location='/graph/<%= s.stationId %>'">
+            <tr data-search="<%= [s.stationId, s['Descripción'], s['Río'], s['Subcuenca'], s['Provincia']].join(' ').toLowerCase() %>" data-id="<%= s.stationId %>" onclick="window.location='/graph/'+encodeURIComponent(this.dataset.id)">
               <td><span class="station-id"><%= s.stationId %></span></td>
               <td class="td-name"><%= s['Descripción'] %></td>
               <td class="td-meta hide-mobile"><%= s['Río'] %></td>
