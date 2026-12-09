@@ -1,0 +1,28 @@
+public/favicon.svg
+  s_54affd25330eb0::t_26ac7589130629 4-5
+  s_54affd25330eb0::t_728285e1bc4161 1-3,6-7
+views/home.ejs
+  s_54affd25330eb0::t_728285e1bc4161 6
+views/station.ejs
+  s_54affd25330eb0::t_728285e1bc4161 6
+views/stations.ejs
+  s_54affd25330eb0::t_728285e1bc4161 6
+views/graph.ejs
+  s_54affd25330eb0::t_728285e1bc4161 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e3a1e81266b2af4a4605a67d5b2ef7e6b2c99460",
+  "prompts": {},
+  "sessions": {
+    "s_54affd25330eb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18baa085-41dd-4b8d-b538-ce93222cfcf2",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
