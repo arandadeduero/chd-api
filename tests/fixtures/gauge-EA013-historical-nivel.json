@@ -1,0 +1,249 @@
+{
+ "stationId": "EA013",
+ "stationCode": "2013",
+ "periodRequested": "custom",
+ "periodApplied": "custom",
+ "range": {
+  "requestedFrom": 1796601600,
+  "requestedTo": 1796860800,
+  "effectiveFrom": 1796601600,
+  "effectiveTo": 1796785627,
+  "anchoredAt": "custom"
+ },
+ "metrics": [
+  {
+   "tagName": "EA013_EANI01",
+   "name": "Nivel",
+   "units": "m"
+  },
+  {
+   "tagName": "EA013_EAQU01",
+   "name": "Caudal",
+   "units": "m³/s"
+  }
+ ],
+ "selectedTagName": [
+  "EA013_EANI01"
+ ],
+ "unitsByTag": {
+  "EA013_EANI01": "m"
+ },
+ "points": [
+  {
+   "tagName": "EA013_EANI01",
+   "units": "m",
+   "name": "Nivel",
+   "points": [
+    {
+     "timeStamp": 1796601600,
+     "value": 1.223
+    },
+    {
+     "timeStamp": 1796605200,
+     "value": 1.219
+    },
+    {
+     "timeStamp": 1796608800,
+     "value": 1.243
+    },
+    {
+     "timeStamp": 1796612400,
+     "value": 1.247
+    },
+    {
+     "timeStamp": 1796616000,
+     "value": 1.224
+    },
+    {
+     "timeStamp": 1796619600,
+     "value": 1.266
+    },
+    {
+     "timeStamp": 1796623200,
+     "value": 1.238
+    },
+    {
+     "timeStamp": 1796626800,
+     "value": 1.232
+    },
+    {
+     "timeStamp": 1796630400,
+     "value": 1.212
+    },
+    {
+     "timeStamp": 1796634000,
+     "value": 1.219
+    },
+    {
+     "timeStamp": 1796637600,
+     "value": 1.237
+    },
+    {
+     "timeStamp": 1796641200,
+     "value": 1.266
+    },
+    {
+     "timeStamp": 1796644800,
+     "value": 1.229
+    },
+    {
+     "timeStamp": 1796648400,
+     "value": 1.24
+    },
+    {
+     "timeStamp": 1796652000,
+     "value": 1.209
+    },
+    {
+     "timeStamp": 1796655600,
+     "value": 1.241
+    },
+    {
+     "timeStamp": 1796659200,
+     "value": 1.244
+    },
+    {
+     "timeStamp": 1796662800,
+     "value": 1.226
+    },
+    {
+     "timeStamp": 1796666400,
+     "value": 1.228
+    },
+    {
+     "timeStamp": 1796670000,
+     "value": 1.236
+    },
+    {
+     "timeStamp": 1796673600,
+     "value": 1.235
+    },
+    {
+     "timeStamp": 1796677200,
+     "value": 1.237
+    },
+    {
+     "timeStamp": 1796680800,
+     "value": 1.203
+    },
+    {
+     "timeStamp": 1796684400,
+     "value": 1.211
+    },
+    {
+     "timeStamp": 1796688000,
+     "value": 1.213
+    },
+    {
+     "timeStamp": 1796691600,
+     "value": 1.225
+    },
+    {
+     "timeStamp": 1796695200,
+     "value": 1.189
+    },
+    {
+     "timeStamp": 1796698800,
+     "value": 1.224
+    },
+    {
+     "timeStamp": 1796702400,
+     "value": 1.267
+    },
+    {
+     "timeStamp": 1796706000,
+     "value": 1.209
+    },
+    {
+     "timeStamp": 1796709600,
+     "value": 1.258
+    },
+    {
+     "timeStamp": 1796713200,
+     "value": 1.247
+    },
+    {
+     "timeStamp": 1796716800,
+     "value": 1.235
+    },
+    {
+     "timeStamp": 1796720400,
+     "value": 1.24
+    },
+    {
+     "timeStamp": 1796724000,
+     "value": 1.248
+    },
+    {
+     "timeStamp": 1796727600,
+     "value": 1.234
+    },
+    {
+     "timeStamp": 1796731200,
+     "value": 1.239
+    },
+    {
+     "timeStamp": 1796734800,
+     "value": 1.226
+    },
+    {
+     "timeStamp": 1796738400,
+     "value": 1.223
+    },
+    {
+     "timeStamp": 1796742000,
+     "value": 1.215
+    },
+    {
+     "timeStamp": 1796745600,
+     "value": 1.217
+    },
+    {
+     "timeStamp": 1796749200,
+     "value": 1.218
+    },
+    {
+     "timeStamp": 1796752800,
+     "value": 1.218
+    },
+    {
+     "timeStamp": 1796756400,
+     "value": 1.229
+    },
+    {
+     "timeStamp": 1796760000,
+     "value": 1.212
+    },
+    {
+     "timeStamp": 1796763600,
+     "value": 1.226
+    },
+    {
+     "timeStamp": 1796767200,
+     "value": 1.221
+    },
+    {
+     "timeStamp": 1796770800,
+     "value": 1.179
+    },
+    {
+     "timeStamp": 1796774400,
+     "value": 1.204
+    },
+    {
+     "timeStamp": 1796778000,
+     "value": 1.224
+    },
+    {
+     "timeStamp": 1796781600,
+     "value": 1.269
+    }
+   ]
+  }
+ ],
+ "meta": {
+  "maxCustomRangeDays": 730,
+  "cappedToToday": true,
+  "granularity": "hour"
+ }
+}

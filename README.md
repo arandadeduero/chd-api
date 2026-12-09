@@ -1,19 +1,19 @@
 # CHD API
 
-API REST para consultar datos de la Confederación Hidrográfica del Duero (CHD) desde el portal SAIH Duero.
+API REST para consultar datos de la Confederación Hidrográfica del Duero (CHD) desde el portal SIRCA Duero.
 
 ## Descripción
 
-Esta API proporciona endpoints para acceder a información de las estaciones de aforo del río Duero, extrayendo y procesando datos desde el sistema SAIH (Sistema Automático de Información Hidrológica) de la Confederación Hidrográfica del Duero.
+Esta API proporciona endpoints para acceder a información de las estaciones de aforo del río Duero, obteniendo y procesando datos desde SIRCA Duero (Sistema Integrado de Redes de Control Automáticas) de la Confederación Hidrográfica del Duero, que sustituye al antiguo portal SAIH (saihduero.es).
 
-La API realiza web scraping del portal [saihduero.es](https://www.saihduero.es/) para obtener:
+La API consulta la API JSON que usa la propia web [sirca.chduero.es](https://sirca.chduero.es/) (`https://sirca.chduero.es/api`). Es abierta pero no está documentada, así que puede cambiar sin previo aviso. De ella se obtiene:
 
 - Listado de estaciones de aforo
 - Detalles de cada estación
-- Datos históricos de mediciones (nivel, caudal)
+- Datos históricos de mediciones (nivel, caudal, temperatura ambiente, pluviometría)
 - Visualización gráfica de los datos con Chart.js
 
-Todas las fechas se convierten automáticamente desde la zona horaria Europe/Madrid a UTC.
+Cada medición incluye la fecha en la zona horaria Europe/Madrid y en UTC.
 
 ## Características
 
@@ -21,8 +21,8 @@ Todas las fechas se convierten automáticamente desde la zona horaria Europe/Mad
 - Sin límite de peticiones (rate limiting)
 - Caché en memoria con TTL de 5 minutos
 - Validación de parámetros de entrada
-- Conversión automática de zonas horarias (Europe/Madrid → UTC)
-- Extracción de datos desde HTML mediante web scraping
+- Fechas en UTC y en Europe/Madrid
+- Datos obtenidos de la API JSON de SIRCA Duero
 - Visualización gráfica interactiva con Chart.js
 - Página principal (`/`) con listado de APIs y dashboards disponibles
 - Documentación interactiva de la API con Swagger UI (`/api-docs`)
@@ -32,7 +32,6 @@ Todas las fechas se convierten automáticamente desde la zona horaria Europe/Mad
 ## Tecnologías
 
 - **Express** 5.x - Framework web
-- **Cheerio** 1.x - Parsing de HTML
 - **Axios** 1.x - Cliente HTTP
 - **Day.js** 1.x - Manejo de fechas y zonas horarias
 - **EJS** 5.x - Motor de plantillas
@@ -69,9 +68,9 @@ npm run dev
 Los logs usan [pino](https://getpino.io/), con niveles `debug`, `info`, `warn` y `error`:
 
 - Cada petición a la API genera una línea (`method`, `url`, `status`, tiempo de respuesta).
-- Cada petición a SAIH genera una línea con la URL solicitada y, si responde, el status y el tiempo empleado; si falla (timeout, error de red, 404) se registra con el nivel adecuado.
+- Cada petición a SIRCA genera una línea con la URL solicitada y, si responde, el status y el tiempo empleado; si falla (timeout, error de red, 404) se registra con el nivel adecuado.
 - En desarrollo (`NODE_ENV` distinto de `production`) el formato es texto coloreado y legible (vía `pino-pretty`); en producción es JSON estructurado, listo para agregadores de logs.
-- El nivel por defecto es `debug` en desarrollo e `info` en producción. Se puede forzar con la variable de entorno `LOG_LEVEL` (por ejemplo `LOG_LEVEL=debug` para ver el detalle de cada petición a SAIH sin cambiar código ni redeploy — útil porque SAIH no siempre responde de forma fiable).
+- El nivel por defecto es `debug` en desarrollo e `info` en producción. Se puede forzar con la variable de entorno `LOG_LEVEL` (por ejemplo `LOG_LEVEL=debug` para ver el detalle de cada petición a SIRCA sin cambiar código ni redeploy).
 
 ### Docker
 
@@ -166,13 +165,11 @@ Devuelve todas las estaciones de tipo "Aforo" disponibles.
 [
   {
     "Tipo": "Aforo",
-    "name": "Aforos SAIH CHD",
+    "Descripción": "Aranda de Duero, 2013",
+    "Río": "Duero",
+    "Subcuenca": "Duero",
+    "Provincia": "Burgos",
     "stationId": "EA013"
-  },
-  {
-    "Tipo": "Aforo",
-    "name": "RISR - Estado del río",
-    "stationId": "EA014"
   }
 ]
 ```
@@ -181,7 +178,7 @@ Devuelve todas las estaciones de tipo "Aforo" disponibles.
 
 ### GET /station/aforo/:id
 
-Devuelve los tipos de medición disponibles para una estación específica.
+Devuelve los tipos de medición disponibles para una estación específica. `url` apunta a la serie histórica en la API de SIRCA Duero.
 
 **Parámetros:**
 
@@ -193,11 +190,11 @@ Devuelve los tipos de medición disponibles para una estación específica.
 [
   {
     "type": "nivel",
-    "url": "https://www.saihduero.es/risr/EA013/historico/xATSOFURfNTMwEUR"
+    "url": "https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01"
   },
   {
     "type": "caudal",
-    "url": "https://www.saihduero.es/risr/EA013/historico/xATVRFURfNTMwEUR"
+    "url": "https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EAQU01"
   }
 ]
 ```
@@ -206,33 +203,33 @@ Devuelve los tipos de medición disponibles para una estación específica.
 
 ### GET /station/aforo/:id/:type
 
-Devuelve los datos históricos de una medición específica para una estación.
+Devuelve los datos históricos de una medición específica para una estación: últimos 90 días con resolución horaria.
 
 **Parámetros:**
 
 - `id` - Identificador de la estación (ej: `EA013`)
-- `type` - Tipo de medición. Valores permitidos: `nivel`, `caudal`
+- `type` - Tipo de medición. Valores permitidos: `nivel`, `caudal`, `temperatura`, `pluviometria` (no todas las estaciones tienen todos)
 
 **Respuesta:**
 
 ```json
 [
   {
-    "d": "20/11/2025 00:00",
-    "v": 1.18,
-    "@timestamp": "2025-11-19T23:00:00.000Z"
+    "d": "07/12/2026 01:00",
+    "v": 1.223,
+    "@timestamp": "2026-12-07T00:00:00.000Z"
   },
   {
-    "d": "20/11/2025 01:00",
-    "v": 1.19,
-    "@timestamp": "2025-11-20T00:00:00.000Z"
+    "d": "07/12/2026 02:00",
+    "v": 1.219,
+    "@timestamp": "2026-12-07T01:00:00.000Z"
   }
 ]
 ```
 
 **Campos:**
 
-- `d` - Fecha y hora en formato original (Europe/Madrid)
+- `d` - Fecha y hora en Europe/Madrid (`DD/MM/YYYY HH:mm`)
 - `v` - Valor de la medición
 - `@timestamp` - Fecha y hora en formato ISO 8601 UTC
 
@@ -245,7 +242,7 @@ Devuelve una visualización gráfica de los datos históricos usando Chart.js co
 **Parámetros:**
 
 - `id` - Identificador de la estación (ej: `EA013`)
-- `type` - Tipo de medición: `nivel` o `caudal`
+- `type` - Tipo de medición: `nivel`, `caudal`, `temperatura` o `pluviometria`
 
 **Respuesta:**
 
@@ -267,7 +264,7 @@ http://localhost:3000/station/aforo/EA013/nivel/graph
 
 ## Caché
 
-La API utiliza una caché en memoria con un TTL de **5 minutos**. Las respuestas de los tres endpoints de datos se cachean para reducir la carga sobre el portal SAIH Duero. La caché se comparte entre los endpoints `/station/aforo/:id/:type` y su variante `/graph`.
+La API utiliza una caché en memoria con un TTL de **5 minutos**. Las respuestas de los tres endpoints de datos se cachean para reducir la carga sobre SIRCA Duero. La caché se comparte entre los endpoints `/station/aforo/:id/:type` y su variante `/graph`.
 
 ## Estructura del proyecto
 
@@ -279,31 +276,32 @@ chd-api/
 ├── views/
 │   └── graph.ejs                # Plantilla EJS para visualización
 ├── index.js                     # Servidor Express y rutas
-├── helpers.js                   # Funciones de parsing y fetching
+├── helpers.js                   # Peticiones a SIRCA y conversión de sus respuestas
 ├── tests/
 │   ├── helpers.test.js          # Suite de tests
-│   └── fixtures/                # HTML de ejemplo para tests
-│       ├── estaciones.html
-│       ├── risr-estacion-aranda.html
-│       ├── risr-estacion-aranda-nivel.html
-│       └── risr-estacion-aranda-caudal.html
+│   └── fixtures/                # Respuestas JSON reales de SIRCA (recortadas)
+│       ├── gauges.json
+│       ├── gauge-EA013-historical-nivel.json
+│       ├── gauge-EA000-historical-temperatura.json
+│       ├── rain-gauge-EA000-historical-pluviometria.json
+│       └── rain-gauge-EA013-historical-empty.json
 ├── package.json
 └── README.md
 ```
 
 ## Funciones principales (helpers.js)
 
-### `parseStationsHTML(html)`
+### `parseStations(data)`
 
-Extrae el listado de estaciones de aforo desde el HTML de la página principal.
+Convierte el listado de `GET /api/gauges` de SIRCA al formato de estaciones de esta API.
 
-### `parseStationDetailHTML(html)`
+### `parseStationDetail(gauge, rain)`
 
-Extrae los tipos de medición disponibles para una estación.
+Obtiene los tipos de medición de una estación a partir de las `metrics` de `GET /api/gauges/:id/historical` (nivel, caudal, temperatura ambiente) y `GET /api/rain-gauges/:id/historical` (pluviometría).
 
-### `parseStationAforoTypeHTML(html)`
+### `parseStationAforoType(data)`
 
-Extrae los datos de chartData desde el JavaScript inline del HTML.
+Convierte los puntos de una serie histórica (`timeStamp` Unix + `value`) a `d` / `v` / `@timestamp`.
 
 ### `getAllStationsAforo()`
 
@@ -319,12 +317,12 @@ Obtiene los datos históricos de un tipo de medición (wrapper async).
 
 ## Conversión de zona horaria
 
-Las fechas del sistema SAIH están en zona horaria **Europe/Madrid** (CET/CEST). La API las convierte automáticamente a **UTC** en el campo `@timestamp`:
+SIRCA devuelve cada medición como timestamp Unix (UTC). La API lo expone en **UTC** en el campo `@timestamp` y en **Europe/Madrid** (CET/CEST) en el campo `d`:
 
 ```
-Europe/Madrid: 20/11/2025 00:00 (CET, UTC+1)
+UTC: 2026-12-07T00:00:00.000Z
 ↓
-UTC: 2025-11-19T23:00:00.000Z
+Europe/Madrid: 07/12/2026 01:00 (CET, UTC+1)
 ```
 
 ## Licencia

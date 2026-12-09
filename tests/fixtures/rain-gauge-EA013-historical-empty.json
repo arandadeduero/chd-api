@@ -1,0 +1,22 @@
+{
+ "stationId": "EA013",
+ "stationCode": "2013",
+ "periodRequested": "7days",
+ "periodApplied": "7days",
+ "range": {
+  "requestedFrom": null,
+  "requestedTo": null,
+  "effectiveFrom": 1796267251,
+  "effectiveTo": 1796785651,
+  "anchoredAt": "today"
+ },
+ "metrics": [],
+ "selectedTagName": null,
+ "unitsByTag": {},
+ "points": [],
+ "meta": {
+  "maxCustomRangeDays": 730,
+  "cappedToToday": false,
+  "granularity": "hour"
+ }
+}

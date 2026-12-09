@@ -6,9 +6,9 @@ import sinon from 'sinon';
 import axios from 'axios';
 import request from 'supertest';
 import {
-    parseStationsHTML,
-    parseStationDetailHTML,
-    parseStationAforoTypeHTML,
+    parseStations,
+    parseStationDetail,
+    parseStationAforoType,
     getAllStationsAforo,
     getStationDetail,
     getStationAforoType,
@@ -22,198 +22,123 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // getStationDetail() caches per station id; without this, tests that reuse
-// the same station id (e.g. EA099) with different stubbed responses would
+// the same station id (e.g. EA013) with different stubbed responses would
 // see stale data left over from an earlier test.
 test.beforeEach(() => {
     resetStationDetailCache();
 });
 
-const fixtureHTML = readFileSync(
-    join(__dirname, 'fixtures', 'estaciones.html'),
-    'utf-8'
-);
+const fixture = (name) => JSON.parse(readFileSync(join(__dirname, 'fixtures', name), 'utf-8'));
 
-const stationDetailHTML = readFileSync(
-    join(__dirname, 'fixtures', 'risr-estacion-aranda.html'),
-    'utf-8'
-);
+// Real responses captured from https://sirca.chduero.es/api (trimmed).
+const gauges = fixture('gauges.json');
+const gaugeEA013 = fixture('gauge-EA013-historical-nivel.json');
+const rainEA013 = fixture('rain-gauge-EA013-historical-empty.json');
+const gaugeEA000 = fixture('gauge-EA000-historical-temperatura.json');
+const rainEA000 = fixture('rain-gauge-EA000-historical-pluviometria.json');
 
-const stationAforoNivelHTML = readFileSync(
-    join(__dirname, 'fixtures', 'risr-estacion-aranda-nivel.html'),
-    'utf-8'
-);
+// Stubs axios.get, answering each request with the fixture of the first route
+// whose key is contained in the URL; anything else is an upstream 404.
+function stubSirca(routes) {
+    return sinon.stub(axios, 'get').callsFake(async (url) => {
+        const key = Object.keys(routes).find((route) => url.includes(route));
+        if (!key) {
+            const error = new Error('Request failed with status code 404');
+            error.response = { status: 404 };
+            throw error;
+        }
+        return { status: 200, data: routes[key] };
+    });
+}
 
-const stationAforoCaudalHTML = readFileSync(
-    join(__dirname, 'fixtures', 'risr-estacion-aranda-caudal.html'),
-    'utf-8'
-);
+// EA013 has no rain gauge; EA000 shares its site with one.
+const EA013_ROUTES = { '/api/gauges/EA013/': gaugeEA013, '/api/rain-gauges/EA013/': rainEA013 };
+const EA000_ROUTES = { '/api/gauges/EA000/': gaugeEA000, '/api/rain-gauges/EA000/': rainEA000 };
 
-const stationMultiTypeHTML = readFileSync(
-    join(__dirname, 'fixtures', 'risr-estacion-multi.html'),
-    'utf-8'
-);
+test('parseStations maps SIRCA gauges to the station list shape', (t) => {
+    const result = parseStations(gauges);
 
-const stationTemperaturaHTML = readFileSync(
-    join(__dirname, 'fixtures', 'risr-estacion-aranda-temperatura.html'),
-    'utf-8'
-);
-
-const stationPluviometriaHTML = readFileSync(
-    join(__dirname, 'fixtures', 'risr-estacion-aranda-pluviometria.html'),
-    'utf-8'
-);
-
-test('parseStationsHTML returns only Aforo type stations', (t) => {
-    const result = parseStationsHTML(fixtureHTML);
-
-    // Should return multiple Aforo stations
-    t.true(result.length > 0);
-
-    // All results should have Tipo === 'Aforo'
+    t.is(result.length, gauges.length);
     result.forEach((station) => {
         t.is(station.Tipo, 'Aforo');
-    });
-
-    // Check that first station has expected properties
-    t.true('Descripción' in result[0]);
-    t.true('Río' in result[0]);
-    t.true('stationId' in result[0]);
-});
-
-test('parseStationsHTML extracts stationId from href', (t) => {
-    const result = parseStationsHTML(fixtureHTML);
-
-    // Check that stationId is extracted correctly
-    result.forEach((station) => {
-        t.true(station.stationId !== undefined && station.stationId !== '');
-        // stationId should be something like 'EA153', 'EA046', etc.
         t.regex(station.stationId, /^[A-Z]{2}\d{3}$/);
     });
-});
 
-test('parseStationsHTML has correct column headers', (t) => {
-    const result = parseStationsHTML(fixtureHTML);
-
-    // Check that all expected columns are present
-    const expectedHeaders = ['Tipo', 'Descripción', 'Río', 'Subcuenca', 'Localización', 'Provincia'];
-    const station = result[0];
-
-    expectedHeaders.forEach((header) => {
-        t.true(header in station);
+    t.deepEqual(result.find((station) => station.stationId === 'EA013'), {
+        Tipo: 'Aforo',
+        'Descripción': 'Aranda de Duero, 2013',
+        'Río': 'Duero',
+        Subcuenca: 'Duero',
+        Provincia: 'Burgos',
+        stationId: 'EA013'
     });
 });
 
-test('parseStationsHTML returns empty array for invalid HTML', (t) => {
-    const invalidHTML = '<html><body></body></html>';
-    const result = parseStationsHTML(invalidHTML);
-
-    t.deepEqual(result, []);
+test('parseStations returns empty array when the response is not a list', (t) => {
+    t.deepEqual(parseStations('<html><body></body></html>'), []);
+    t.deepEqual(parseStations({ error: 'nope' }), []);
 });
 
-test('parseStationDetailHTML extracts historic URLs', (t) => {
-    const result = parseStationDetailHTML(stationDetailHTML);
-
-    // Should return an array with 2 items (nivel and caudal)
-    t.is(result.length, 2);
-
-    // Check that each item has type and url properties
-    result.forEach((item) => {
-        t.true('type' in item);
-        t.true('url' in item);
-        t.regex(item.url, /^https:\/\/www\.saihduero\.es\/risr\/[A-Z0-9]+\/historico\/[A-Za-z0-9]+$/);
-    });
+test('parseStationDetail returns one entry per metric with its historical URL', (t) => {
+    t.deepEqual(parseStationDetail(gaugeEA013, rainEA013), [
+        { type: 'nivel', url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01' },
+        { type: 'caudal', url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EAQU01' }
+    ]);
 });
 
-test('parseStationDetailHTML returns correct data', (t) => {
-    const result = parseStationDetailHTML(stationDetailHTML);
-
-    // Check specific entries from the fixture
-    const nivelEntry = result.find((item) => item.type === 'nivel');
-    const caudalEntry = result.find((item) => item.type === 'caudal');
-
-    t.truthy(nivelEntry);
-    t.truthy(caudalEntry);
-
-    t.is(nivelEntry.url, 'https://www.saihduero.es/risr/EA013/historico/xATSOFURfNTMwEUR');
-    t.is(caudalEntry.url, 'https://www.saihduero.es/risr/EA013/historico/xATVRFURfNTMwEUR');
+test('parseStationDetail adds rain gauge metrics without duplicating temperatura', (t) => {
+    t.deepEqual(parseStationDetail(gaugeEA000, rainEA000), [
+        { type: 'nivel', url: 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EANI01' },
+        { type: 'caudal', url: 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EAQU01' },
+        { type: 'temperatura ambiente', url: 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EATE01' },
+        { type: 'pluviometría', url: 'https://sirca.chduero.es/api/rain-gauges/EA000/historical?tagName=EA000_ECPL01' }
+    ]);
 });
 
-test('parseStationDetailHTML returns empty array for HTML without historic links', (t) => {
-    const invalidHTML = '<html><body><table><tr><td>Nivel</td></tr></table></body></html>';
-    const result = parseStationDetailHTML(invalidHTML);
-
-    t.deepEqual(result, []);
+test('parseStationDetail returns empty array for responses without metrics', (t) => {
+    t.deepEqual(parseStationDetail(rainEA013, rainEA013), []);
+    t.deepEqual(parseStationDetail('<html></html>', undefined), []);
 });
 
-test('parseStationAforoTypeHTML extracts chartData', (t) => {
-    const result = parseStationAforoTypeHTML(stationAforoNivelHTML);
+test('parseStationAforoType converts points to d / v / @timestamp', (t) => {
+    const result = parseStationAforoType(gaugeEA013);
 
-    // Should return an array
-    t.true(Array.isArray(result));
-    t.true(result.length > 0);
+    t.is(result.length, gaugeEA013.points[0].points.length);
 
-    // Check structure of data points
-    const firstPoint = result[0];
-    t.true('d' in firstPoint);
-    t.true('v' in firstPoint);
-    t.true('@timestamp' in firstPoint);
-});
+    // 1796601600 = 2026-12-07 00:00 UTC = 01:00 in Madrid (CET = UTC+1)
+    t.deepEqual(result[0], { d: '07/12/2026 01:00', v: 1.223, '@timestamp': '2026-12-07T00:00:00.000Z' });
 
-test('parseStationAforoTypeHTML returns correct data format', (t) => {
-    const result = parseStationAforoTypeHTML(stationAforoNivelHTML);
-
-    // Check first data point
-    t.is(result[0].d, '20/11/2025 00:00');
-    t.is(result[0].v, 1.18);
-    // November 20, 2025 00:00 in Madrid (CET = UTC+1) is November 19, 2025 23:00 UTC
-    t.is(result[0]['@timestamp'], '2025-11-19T23:00:00.000Z');
-
-    // Check that all entries have date, value, and timestamp
     result.forEach((entry) => {
-        t.is(typeof entry.d, 'string');
+        t.regex(entry.d, /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
         t.is(typeof entry.v, 'number');
-        t.is(typeof entry['@timestamp'], 'string');
         t.regex(entry['@timestamp'], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     });
 });
 
-test('parseStationAforoTypeHTML returns empty array for HTML without chartData', (t) => {
-    const invalidHTML = '<html><body><script>var someOtherVar = [];</script></body></html>';
-    const result = parseStationAforoTypeHTML(invalidHTML);
+test('parseStationAforoType uses summer time (CEST = UTC+2) for d', (t) => {
+    // 1782864000 = 2026-07-01 00:00 UTC
+    const result = parseStationAforoType({ points: [{ points: [{ timeStamp: 1782864000, value: 3 }] }] });
 
-    t.deepEqual(result, []);
+    t.deepEqual(result, [{ d: '01/07/2026 02:00', v: 3, '@timestamp': '2026-07-01T00:00:00.000Z' }]);
 });
 
-test('parseStationAforoTypeHTML extracts chartData from caudal', (t) => {
-    const result = parseStationAforoTypeHTML(stationAforoCaudalHTML);
-
-    // Should return an array
-    t.true(Array.isArray(result));
-    t.true(result.length > 0);
-
-    // Check structure of data points
-    const firstPoint = result[0];
-    t.true('d' in firstPoint);
-    t.true('v' in firstPoint);
-    t.true('@timestamp' in firstPoint);
-});
-
-test('parseStationAforoTypeHTML returns correct data format for caudal', (t) => {
-    const result = parseStationAforoTypeHTML(stationAforoCaudalHTML);
-
-    // Check first data point
-    t.is(result[0].d, '21/11/2025 00:00');
-    t.is(result[0].v, 10.51);
-    // November 21, 2025 00:00 in Madrid (CET = UTC+1) is November 20, 2025 23:00 UTC
-    t.is(result[0]['@timestamp'], '2025-11-20T23:00:00.000Z');
-
-    // Check that all entries have date, value, and timestamp
-    result.forEach((entry) => {
-        t.is(typeof entry.d, 'string');
-        t.is(typeof entry.v, 'number');
-        t.is(typeof entry['@timestamp'], 'string');
-        t.regex(entry['@timestamp'], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+test('parseStationAforoType skips points without a numeric value', (t) => {
+    const result = parseStationAforoType({
+        points: [{ points: [{ timeStamp: 1782864000, value: null }, { timeStamp: 1782867600, value: 0 }] }]
     });
+
+    t.is(result.length, 1);
+    t.is(result[0].v, 0);
+});
+
+test('parseStationAforoType returns empty array when there is no series', (t) => {
+    t.deepEqual(parseStationAforoType(rainEA013), []);
+    t.deepEqual(parseStationAforoType('<html></html>'), []);
+});
+
+test('parseStationAforoType extracts temperatura and pluviometría series', (t) => {
+    t.is(parseStationAforoType(gaugeEA000)[0].v, -0.7);
+    t.is(parseStationAforoType(rainEA000)[0].v, 0);
 });
 
 // Tests for async functions with mocked axios - Error cases (these properly test error handling)
@@ -247,10 +172,40 @@ test.serial('getStationAforoType propagates network errors', async (t) => {
     }
 });
 
+test.serial('getAllStationsAforo requests the SIRCA gauges list', async (t) => {
+    const stub = stubSirca({ '/api/gauges': gauges });
+
+    try {
+        const stations = await getAllStationsAforo();
+        t.is(stations.length, gauges.length);
+        t.is(stub.firstCall.args[0], 'https://sirca.chduero.es/api/gauges');
+    } finally {
+        stub.restore();
+    }
+});
+
+test.serial('getStationAforoType requests the last 90 days of the series', async (t) => {
+    const stub = stubSirca(EA013_ROUTES);
+
+    try {
+        const data = await getStationAforoType('EA013', 'nivel');
+        t.is(data[0].v, 1.223);
+
+        const url = new URL(stub.lastCall.args[0]);
+        t.is(url.pathname, '/api/gauges/EA013/historical');
+        t.is(url.searchParams.get('tagName'), 'EA013_EANI01');
+        t.is(url.searchParams.get('period'), 'custom');
+        const days = (Date.parse(url.searchParams.get('to')) - Date.parse(url.searchParams.get('from'))) / 86400000;
+        t.is(days, 90);
+    } finally {
+        stub.restore();
+    }
+});
+
 // ── Timeout → 500 ───────────────────────────────────────────────────────────
 
-test.serial('requests to SAIH use a 60s timeout', async (t) => {
-    const stub = sinon.stub(axios, 'get').resolves({ data: fixtureHTML });
+test.serial('requests to SIRCA use a 60s timeout', async (t) => {
+    const stub = stubSirca({ '/api/gauges': gauges });
 
     try {
         await getAllStationsAforo();
@@ -260,7 +215,7 @@ test.serial('requests to SAIH use a 60s timeout', async (t) => {
     }
 });
 
-test.serial('getAllStationsAforo throws UpstreamTimeoutError when SAIH does not answer in time', async (t) => {
+test.serial('getAllStationsAforo throws UpstreamTimeoutError when SIRCA does not answer in time', async (t) => {
     const timeoutError = new Error('timeout of 6000ms exceeded');
     timeoutError.code = 'ECONNABORTED';
     const stub = sinon.stub(axios, 'get').rejects(timeoutError);
@@ -274,7 +229,7 @@ test.serial('getAllStationsAforo throws UpstreamTimeoutError when SAIH does not 
     }
 });
 
-test.serial('GET /station/aforo/all returns 500 when SAIH times out', async (t) => {
+test.serial('GET /station/aforo/all returns 500 when SIRCA times out', async (t) => {
     const timeoutError = new Error('timeout of 6000ms exceeded');
     timeoutError.code = 'ECONNABORTED';
     const stub = sinon.stub(axios, 'get').rejects(timeoutError);
@@ -289,7 +244,7 @@ test.serial('GET /station/aforo/all returns 500 when SAIH times out', async (t) 
 
 test.serial('getAllStationsAforo throws UpstreamTimeoutError when the response stream is aborted mid-download', async (t) => {
     // axios reports a timeout that fires after response headers were already
-    // received (SAIH slow to finish the body) as a stream abort rather than
+    // received (upstream slow to finish the body) as a stream abort rather than
     // ECONNABORTED — see helpers.js isTimeoutError().
     const streamAbortedError = new Error('stream has been aborted');
     streamAbortedError.code = 'ERR_BAD_RESPONSE';
@@ -312,7 +267,7 @@ test.serial('GET /graph/:id returns 500 (not an unhandled 500) when the response
     try {
         const res = await request(app).get('/graph/EA153');
         t.is(res.status, 500);
-        t.is(res.body.error, 'SAIH did not respond in time');
+        t.is(res.body.error, 'SIRCA did not respond in time');
     } finally {
         stub.restore();
     }
@@ -320,11 +275,23 @@ test.serial('GET /graph/:id returns 500 (not an unhandled 500) when the response
 
 // ── Not found → 404 ──────────────────────────────────────────────────────────
 
-test.serial('getStationDetail throws NotFoundError when station has no historic links', async (t) => {
-    const stub = sinon.stub(axios, 'get').resolves({ data: '<html><body></body></html>' });
+test.serial('getStationDetail throws NotFoundError when SIRCA answers 404', async (t) => {
+    const stub = stubSirca({});
 
     try {
-        const err = await t.throwsAsync(() => getStationDetail('EA000'));
+        const err = await t.throwsAsync(() => getStationDetail('ZZ999'));
+        t.true(err instanceof NotFoundError);
+        t.is(err.statusCode, 404);
+    } finally {
+        stub.restore();
+    }
+});
+
+test.serial('getStationDetail throws NotFoundError when station has no metrics', async (t) => {
+    const stub = stubSirca({ '/api/gauges/ZZ999/': rainEA013, '/api/rain-gauges/ZZ999/': rainEA013 });
+
+    try {
+        const err = await t.throwsAsync(() => getStationDetail('ZZ999'));
         t.true(err instanceof NotFoundError);
         t.is(err.statusCode, 404);
     } finally {
@@ -333,10 +300,10 @@ test.serial('getStationDetail throws NotFoundError when station has no historic 
 });
 
 test.serial('getStationAforoType throws NotFoundError when the type does not exist for the station', async (t) => {
-    const stub = sinon.stub(axios, 'get').resolves({ data: stationDetailHTML });
+    const stub = stubSirca(EA013_ROUTES);
 
     try {
-        const err = await t.throwsAsync(() => getStationAforoType('EA013', 'pluviometria'));
+        const err = await t.throwsAsync(() => getStationAforoType('EA013', 'pluviometría'));
         t.true(err instanceof NotFoundError);
         t.is(err.statusCode, 404);
     } finally {
@@ -344,11 +311,11 @@ test.serial('getStationAforoType throws NotFoundError when the type does not exi
     }
 });
 
-test.serial('GET /station/aforo/:id returns 404 for a station without data', async (t) => {
-    const stub = sinon.stub(axios, 'get').resolves({ data: '<html><body></body></html>' });
+test.serial('GET /station/aforo/:id returns 404 for a station that does not exist', async (t) => {
+    const stub = stubSirca({});
 
     try {
-        const res = await request(app).get('/station/aforo/EA000');
+        const res = await request(app).get('/station/aforo/ZZ999');
         t.is(res.status, 404);
         t.truthy(res.body.error);
     } finally {
@@ -357,7 +324,7 @@ test.serial('GET /station/aforo/:id returns 404 for a station without data', asy
 });
 
 test.serial('GET /station/aforo/:id/:type returns 404 when type not found for station', async (t) => {
-    const stub = sinon.stub(axios, 'get').resolves({ data: stationDetailHTML });
+    const stub = stubSirca(EA013_ROUTES);
 
     try {
         const res = await request(app).get('/station/aforo/EA013/pluviometria');
@@ -369,18 +336,17 @@ test.serial('GET /station/aforo/:id/:type returns 404 when type not found for st
 });
 
 test.serial('getStationDetail does not cache a NotFoundError result', async (t) => {
-    // A station with no data yet (or a transient SAIH glitch) must not get
+    // A station with no data yet (or a transient SIRCA glitch) must not get
     // permanently stuck as "not found" — the cache only ever remembers
-    // successful lookups, so the next call retries against SAIH.
-    const stub = sinon.stub(axios, 'get');
-    stub.onFirstCall().resolves({ data: '<html><body></body></html>' });
-    stub.onSecondCall().resolves({ data: stationDetailHTML });
+    // successful lookups, so the next call retries against SIRCA.
+    let stub = stubSirca({});
 
     try {
         await t.throwsAsync(() => getStationDetail('EA013'));
+        stub.restore();
+        stub = stubSirca(EA013_ROUTES);
         const details = await getStationDetail('EA013');
-        t.true(Array.isArray(details));
-        t.true(details.length > 0);
+        t.is(details.length, 2);
         t.is(stub.callCount, 2);
     } finally {
         stub.restore();
@@ -389,115 +355,34 @@ test.serial('getStationDetail does not cache a NotFoundError result', async (t) 
 
 // ── Station detail caching ──────────────────────────────────────────────────
 
-test.serial('getStationDetail only fetches the station page once for repeated calls', async (t) => {
-    const stub = sinon.stub(axios, 'get').resolves({ data: stationDetailHTML });
+test.serial('getStationDetail only fetches the station metrics once for repeated calls', async (t) => {
+    const stub = stubSirca(EA013_ROUTES);
 
     try {
         const first = await getStationDetail('EA013');
         const second = await getStationDetail('EA013');
         t.deepEqual(first, second);
-        t.is(stub.callCount, 1);
+        // One request to gauges + one to rain-gauges, both from the first call.
+        t.is(stub.callCount, 2);
     } finally {
         stub.restore();
     }
 });
 
 test.serial('getStationAforoType reuses the cached station detail across types', async (t) => {
-    const stub = sinon.stub(axios, 'get');
-    stub.onCall(0).resolves({ data: stationMultiTypeHTML });   // getStationDetail('EA099')
-    stub.onCall(1).resolves({ data: stationTemperaturaHTML }); // temperatura historico
-    stub.onCall(2).resolves({ data: stationPluviometriaHTML }); // pluviometria historico — no repeat detail fetch
+    const stub = stubSirca(EA000_ROUTES);
 
     try {
-        // getStationAforoType() expects the exact scraped type string (as
-        // resolved by index.js's TYPE_SLUG_MAP), not the URL slug.
-        await getStationAforoType('EA099', 'temperatura ambiente');
-        await getStationAforoType('EA099', 'pluviometría');
-        t.is(stub.callCount, 3);
+        // getStationAforoType() expects the exact metric name (as resolved by
+        // index.js's TYPE_SLUG_MAP), not the URL slug.
+        await getStationAforoType('EA000', 'temperatura ambiente');
+        await getStationAforoType('EA000', 'pluviometría');
+        // 2 for the detail (not repeated) + 1 per series.
+        t.is(stub.callCount, 4);
+        t.true(stub.lastCall.args[0].includes('/api/rain-gauges/EA000/historical?tagName=EA000_ECPL01'));
     } finally {
         stub.restore();
     }
-});
-
-test('parseStationsHTML returns empty array when no Aforo stations found', (t) => {
-    const htmlWithoutAforo = `
-        <html>
-        <body>
-            <table class="stations">
-                <tbody>
-                    <tr>
-                        <td>1</td>
-                        <td><a href="/station/other-123.html">Other Station</a></td>
-                    </tr>
-                </tbody>
-            </table>
-        </body>
-        </html>
-    `;
-    const result = parseStationsHTML(htmlWithoutAforo);
-
-    t.deepEqual(result, []);
-});
-
-test('parseStationDetailHTML returns empty array when no historic links found', (t) => {
-    const htmlWithoutHistoric = `
-        <html>
-        <body>
-            <table>
-                <tbody>
-                    <tr>
-                        <td>Info</td>
-                        <td><a href="/other-link.html">Other Link</a></td>
-                    </tr>
-                </tbody>
-            </table>
-        </body>
-        </html>
-    `;
-    const result = parseStationDetailHTML(htmlWithoutHistoric);
-
-    t.deepEqual(result, []);
-});
-
-// ── New types: temperatura ambiente and pluviometría ──────────────────────────
-
-test('parseStationDetailHTML extracts temperatura ambiente and pluviometría types', (t) => {
-    const result = parseStationDetailHTML(stationMultiTypeHTML);
-
-    t.is(result.length, 4);
-
-    const tempEntry = result.find(item => item.type === 'temperatura ambiente');
-    const pluvEntry = result.find(item => item.type === 'pluviometría');
-
-    t.truthy(tempEntry);
-    t.truthy(pluvEntry);
-
-    t.is(tempEntry.url, 'https://www.saihduero.es/risr/EA099/historico/AAAAtemperaturaToken3');
-    t.is(pluvEntry.url,  'https://www.saihduero.es/risr/EA099/historico/AAAApluviometriaToken4');
-});
-
-test('parseStationAforoTypeHTML extracts chartData for temperatura', (t) => {
-    const result = parseStationAforoTypeHTML(stationTemperaturaHTML);
-
-    t.true(Array.isArray(result));
-    t.true(result.length > 0);
-
-    const first = result[0];
-    t.is(first.d, '20/11/2025 00:00');
-    t.is(first.v, 8.5);
-    t.regex(first['@timestamp'], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-});
-
-test('parseStationAforoTypeHTML extracts chartData for pluviometria', (t) => {
-    const result = parseStationAforoTypeHTML(stationPluviometriaHTML);
-
-    t.true(Array.isArray(result));
-    t.true(result.length > 0);
-
-    const first = result[0];
-    t.is(first.d, '20/11/2025 00:00');
-    t.is(first.v, 0.0);
-    t.regex(first['@timestamp'], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 });
 
 // ── HTTP route integration tests ──────────────────────────────────────────────
@@ -541,34 +426,41 @@ test('GET /station/aforo/:id/:type rejects invalid station id', async (t) => {
     t.true(res.status === 400 || res.status === 404);
 });
 
-test.serial('GET /station/aforo/:id/:type returns data for temperatura slug', async (t) => {
-    // Stub: getStationDetail returns a temperatura ambiente entry, then fetch returns fixture HTML
-    const stub = sinon.stub(axios, 'get');
-    stub.onFirstCall().resolves({ data: stationMultiTypeHTML });   // getStationDetail call
-    stub.onSecondCall().resolves({ data: stationTemperaturaHTML }); // historico fetch
+test.serial('GET /station/aforo/:id returns the measurement types of a station', async (t) => {
+    const stub = stubSirca(EA013_ROUTES);
 
     try {
-        const res = await request(app).get('/station/aforo/EA099/temperatura');
+        const res = await request(app).get('/station/aforo/EA013');
+        t.is(res.status, 200);
+        t.deepEqual(res.body.map((item) => item.type), ['nivel', 'caudal']);
+    } finally {
+        stub.restore();
+    }
+});
+
+test.serial('GET /station/aforo/:id/:type returns data for temperatura slug', async (t) => {
+    const stub = stubSirca(EA000_ROUTES);
+
+    try {
+        const res = await request(app).get('/station/aforo/EA000/temperatura');
         t.is(res.status, 200);
         t.true(Array.isArray(res.body));
         t.true(res.body.length > 0);
-        t.is(res.body[0].v, 8.5);
+        t.is(res.body[0].v, -0.7);
     } finally {
         stub.restore();
     }
 });
 
 test.serial('GET /station/aforo/:id/:type returns data for pluviometria slug', async (t) => {
-    const stub = sinon.stub(axios, 'get');
-    stub.onFirstCall().resolves({ data: stationMultiTypeHTML });
-    stub.onSecondCall().resolves({ data: stationPluviometriaHTML });
+    const stub = stubSirca(EA000_ROUTES);
 
     try {
-        const res = await request(app).get('/station/aforo/EA099/pluviometria');
+        const res = await request(app).get('/station/aforo/EA000/pluviometria');
         t.is(res.status, 200);
         t.true(Array.isArray(res.body));
         t.true(res.body.length > 0);
-        t.is(res.body[0].v, 0.0);
+        t.is(res.body[0].v, 0);
     } finally {
         stub.restore();
     }
@@ -581,14 +473,12 @@ test('GET /graph/:id/:type rejects unknown type', async (t) => {
 });
 
 test.serial('GET /graph/:id/:type renders graph for temperatura', async (t) => {
-    const stub = sinon.stub(axios, 'get');
-    stub.onFirstCall().resolves({ data: stationMultiTypeHTML });
-    stub.onSecondCall().resolves({ data: stationTemperaturaHTML });
+    const stub = stubSirca(EA000_ROUTES);
 
     try {
-        const res = await request(app).get('/graph/EA099/temperatura');
+        const res = await request(app).get('/graph/EA000/temperatura');
         t.is(res.status, 200);
-        t.true(res.text.includes('EA099'));
+        t.true(res.text.includes('EA000'));
         t.true(res.text.includes('temperatura'));
     } finally {
         stub.restore();
@@ -596,15 +486,28 @@ test.serial('GET /graph/:id/:type renders graph for temperatura', async (t) => {
 });
 
 test.serial('GET /graph/:id/:type renders graph for pluviometria', async (t) => {
-    const stub = sinon.stub(axios, 'get');
-    stub.onFirstCall().resolves({ data: stationMultiTypeHTML });
-    stub.onSecondCall().resolves({ data: stationPluviometriaHTML });
+    const stub = stubSirca(EA000_ROUTES);
 
     try {
-        const res = await request(app).get('/graph/EA099/pluviometria');
+        const res = await request(app).get('/graph/EA000/pluviometria');
         t.is(res.status, 200);
-        t.true(res.text.includes('EA099'));
+        t.true(res.text.includes('EA000'));
         t.true(res.text.includes('pluviometr'));
+    } finally {
+        stub.restore();
+    }
+});
+
+// Last on purpose: it fills index.js's station list cache, which the timeout
+// tests above need empty.
+test.serial('GET /graph/:id renders the station page with its types', async (t) => {
+    const stub = stubSirca({ ...EA013_ROUTES, '/api/gauges': gauges });
+
+    try {
+        const res = await request(app).get('/graph/EA013');
+        t.is(res.status, 200);
+        t.true(res.text.includes('Aranda de Duero, 2013'));
+        t.true(res.text.includes('/graph/EA013/caudal'));
     } finally {
         stub.restore();
     }

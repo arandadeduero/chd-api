@@ -1,0 +1,251 @@
+{
+ "stationId": "EA000",
+ "stationCode": "2000",
+ "periodRequested": "custom",
+ "periodApplied": "custom",
+ "range": {
+  "requestedFrom": 1796601600,
+  "requestedTo": 1796774400,
+  "effectiveFrom": 1796601600,
+  "effectiveTo": 1796785627,
+  "anchoredAt": "custom"
+ },
+ "metrics": [
+  {
+   "tagName": "EA000_ECPL01",
+   "name": "Pluviometría",
+   "units": "l/m2",
+   "sourceTable": "accumHour"
+  },
+  {
+   "tagName": "EA000_EATE01",
+   "name": "Temperatura ambiente",
+   "units": "ºC",
+   "sourceTable": "timelineHour"
+  }
+ ],
+ "selectedTagName": [
+  "EA000_ECPL01"
+ ],
+ "unitsByTag": {
+  "EA000_ECPL01": "l/m2"
+ },
+ "points": [
+  {
+   "tagName": "EA000_ECPL01",
+   "units": "l/m2",
+   "name": "Pluviometría",
+   "points": [
+    {
+     "timeStamp": 1796601600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796605200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796608800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796612400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796616000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796619600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796623200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796626800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796630400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796634000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796637600,
+     "value": 0.1
+    },
+    {
+     "timeStamp": 1796641200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796644800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796648400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796652000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796655600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796659200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796662800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796666400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796670000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796673600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796677200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796680800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796684400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796688000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796691600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796695200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796698800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796702400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796706000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796709600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796713200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796716800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796720400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796724000,
+     "value": 0.1
+    },
+    {
+     "timeStamp": 1796727600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796731200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796734800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796738400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796742000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796745600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796749200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796752800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796756400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796760000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796763600,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796767200,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796770800,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796774400,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796778000,
+     "value": 0
+    },
+    {
+     "timeStamp": 1796781600,
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "meta": {
+  "maxCustomRangeDays": 730,
+  "cappedToToday": false,
+  "granularity": "hour"
+ }
+}

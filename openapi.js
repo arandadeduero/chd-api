@@ -34,7 +34,7 @@ export const openapiSpec = {
         title: 'CHD API',
         version: '1.0.0',
         description:
-            'API REST para consultar datos de la Confederación Hidrográfica del Duero (CHD) desde el portal SAIH Duero.',
+            'API REST para consultar datos de la Confederación Hidrográfica del Duero (CHD) desde el portal SIRCA Duero.',
         contact: { name: 'Guillermo López', url: 'https://github.com/arandadeduero/chd-api' },
         license: { name: 'ISC' },
     },
@@ -84,7 +84,10 @@ export const openapiSpec = {
                                         type: 'object',
                                         properties: {
                                             Tipo: { type: 'string', example: 'Aforo' },
-                                            name: { type: 'string', example: 'Aforos SAIH CHD' },
+                                            'Descripción': { type: 'string', example: 'Aranda de Duero, 2013' },
+                                            'Río': { type: 'string', example: 'Duero' },
+                                            Subcuenca: { type: 'string', example: 'Duero' },
+                                            Provincia: { type: 'string', example: 'Burgos' },
                                             stationId: { type: 'string', example: 'EA013' },
                                         },
                                     },
@@ -92,7 +95,7 @@ export const openapiSpec = {
                             },
                         },
                     },
-                    500: errorResponse('SAIH no respondió a tiempo.'),
+                    500: errorResponse('SIRCA no respondió a tiempo.'),
                 },
             },
         },
@@ -112,7 +115,12 @@ export const openapiSpec = {
                                         type: 'object',
                                         properties: {
                                             type: { type: 'string', example: 'nivel' },
-                                            url: { type: 'string', format: 'uri' },
+                                            url: {
+                                                type: 'string',
+                                                format: 'uri',
+                                                description: 'Serie histórica en la API de SIRCA Duero.',
+                                                example: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01',
+                                            },
                                         },
                                     },
                                 },
@@ -121,7 +129,7 @@ export const openapiSpec = {
                     },
                     400: errorResponse('Identificador de estación inválido.'),
                     404: errorResponse('La estación no existe.'),
-                    500: errorResponse('SAIH no respondió a tiempo.'),
+                    500: errorResponse('SIRCA no respondió a tiempo.'),
                 },
             },
         },
@@ -129,6 +137,7 @@ export const openapiSpec = {
             get: {
                 tags: ['Estaciones'],
                 summary: 'Histórico de mediciones de un tipo para una estación',
+                description: 'Últimos 90 días con resolución horaria.',
                 parameters: [stationIdParam, typeParam],
                 responses: {
                     200: {
@@ -140,8 +149,8 @@ export const openapiSpec = {
                                     items: {
                                         type: 'object',
                                         properties: {
-                                            d: { type: 'string', example: '20/11/2025 00:00', description: 'Fecha/hora en Europe/Madrid' },
-                                            v: { type: 'number', example: 1.18, description: 'Valor de la medición' },
+                                            d: { type: 'string', example: '07/12/2026 01:00', description: 'Fecha/hora en Europe/Madrid' },
+                                            v: { type: 'number', example: 1.223, description: 'Valor de la medición' },
                                             '@timestamp': { type: 'string', format: 'date-time', description: 'Fecha/hora en UTC (ISO 8601)' },
                                         },
                                     },
@@ -151,7 +160,7 @@ export const openapiSpec = {
                     },
                     400: errorResponse('Identificador de estación o tipo inválido.'),
                     404: errorResponse('La estación o el tipo de medición no existe.'),
-                    500: errorResponse('SAIH no respondió a tiempo.'),
+                    500: errorResponse('SIRCA no respondió a tiempo.'),
                 },
             },
         },
@@ -165,7 +174,7 @@ export const openapiSpec = {
                     200: { description: 'Página HTML con el gráfico.', content: { 'text/html': { schema: { type: 'string' } } } },
                     400: errorResponse('Identificador de estación o tipo inválido.'),
                     404: errorResponse('La estación o el tipo de medición no existe.'),
-                    500: errorResponse('SAIH no respondió a tiempo.'),
+                    500: errorResponse('SIRCA no respondió a tiempo.'),
                 },
             },
         },

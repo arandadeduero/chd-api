@@ -3,7 +3,7 @@ import pino from 'pino';
 const isProduction = process.env.NODE_ENV === 'production';
 
 // LOG_LEVEL overrides the default so `debug` can be turned on in production
-// (e.g. to trace SAIH requests) without a code change or redeploy.
+// (e.g. to trace SIRCA requests) without a code change or redeploy.
 const level = process.env.LOG_LEVEL || (isProduction ? 'info' : 'debug');
 
 export const logger = pino({

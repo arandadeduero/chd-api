@@ -1,30 +1,32 @@
 import axios from 'axios';
-import { load } from 'cheerio';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc.js';
 import timezone from 'dayjs/plugin/timezone.js';
-import customParseFormat from 'dayjs/plugin/customParseFormat.js';
 import { logger } from './logger.js';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
-dayjs.extend(customParseFormat);
 
-const saihLog = logger.child({ module: 'saih' });
+const sircaLog = logger.child({ module: 'sirca' });
 const parserLog = logger.child({ module: 'parser' });
 
-const puntosDeControlURL = 'https://www.saihduero.es/resultados-risr?q=&tipo=TT';
-const baseURL = 'https://www.saihduero.es/';
+// JSON backend of the SIRCA Duero web app (https://sirca.chduero.es), which
+// replaced saihduero.es. It is the API the site's own frontend calls: open,
+// but undocumented, so its shape may change without notice.
+const baseURL = 'https://sirca.chduero.es/api';
 
-// Max time to wait for a response from SAIH before giving up. SAIH can be
-// extremely slow, hence the generous budget.
+// Max time to wait for a response from SIRCA before giving up.
 const REQUEST_TIMEOUT_MS = 60000;
+
+// SIRCA returns only 7 days unless a custom range is requested. The old SAIH
+// site served roughly three months of hourly data, so keep that window.
+const HISTORY_DAYS = 90;
 
 // Station detail (list of measurement types + URLs) practically never
 // changes, so this cache never expires — only a process restart clears it.
 // getStationAforoType() calls getStationDetail() internally, so without
 // this, querying two types for the same station (e.g. nivel then caudal)
-// would hit SAIH's slow /risr/<id> page twice.
+// would fetch the station's metric lists from SIRCA twice.
 const stationDetailCache = new Map();
 
 function getCachedStationDetail(stationId) {
@@ -50,7 +52,7 @@ export class NotFoundError extends Error {
     }
 }
 
-// Thrown when SAIH doesn't answer within REQUEST_TIMEOUT_MS.
+// Thrown when SIRCA doesn't answer within REQUEST_TIMEOUT_MS.
 export class UpstreamTimeoutError extends Error {
     constructor(message) {
         super(message);
@@ -64,198 +66,115 @@ function isTimeoutError(error) {
         return true;
     }
     // When our timeout fires after response headers were already received
-    // (SAIH slow to finish sending the body), axios/follow-redirects abort
+    // (upstream slow to finish sending the body), axios/follow-redirects abort
     // the response stream instead of raising ECONNABORTED. Same root cause.
     return error.code === 'ERR_BAD_RESPONSE' && error.message === 'stream has been aborted';
 }
 
-async function fetchSaih(url) {
+async function fetchSirca(url) {
     const startedAt = Date.now();
-    saihLog.debug({ url }, 'Requesting SAIH');
+    sircaLog.debug({ url }, 'Requesting SIRCA');
     try {
         const response = await axios.get(url, { timeout: REQUEST_TIMEOUT_MS });
-        saihLog.info({ url, status: response.status, elapsedMs: Date.now() - startedAt }, 'SAIH responded');
+        sircaLog.info({ url, status: response.status, elapsedMs: Date.now() - startedAt }, 'SIRCA responded');
         return response;
     } catch (error) {
         const elapsedMs = Date.now() - startedAt;
         if (isTimeoutError(error)) {
-            // SAIH is known to be flaky under load — treat as a recoverable,
-            // expected failure mode rather than a bug on our side.
-            saihLog.warn({ url, elapsedMs, code: error.code, message: error.message }, 'SAIH did not respond in time');
-            throw new UpstreamTimeoutError(`SAIH did not respond within ${REQUEST_TIMEOUT_MS / 1000}s: ${url}`);
+            // Treat as a recoverable, expected failure mode rather than a bug on our side.
+            sircaLog.warn({ url, elapsedMs, code: error.code, message: error.message }, 'SIRCA did not respond in time');
+            throw new UpstreamTimeoutError(`SIRCA did not respond within ${REQUEST_TIMEOUT_MS / 1000}s: ${url}`);
         }
         if (error.response?.status === 404) {
-            saihLog.debug({ url, status: 404 }, 'SAIH resource not found');
+            sircaLog.debug({ url, status: 404 }, 'SIRCA resource not found');
             throw new NotFoundError(`Not found upstream: ${url}`);
         }
-        saihLog.error({ url, elapsedMs, code: error.code ?? error.name, message: error.message }, 'SAIH request failed');
+        sircaLog.error({ url, elapsedMs, code: error.code ?? error.name, message: error.message }, 'SIRCA request failed');
         throw error;
     }
 }
 
-export function parseStationsHTML(html) {
-    try {
-        // Load with cheerio
-        const $ = load(html);
-
-        // Get the table
-        const table = $('#table-estaciones-pagination');
-        if (!table.length) {
-            parserLog.warn('Stations table not found in SAIH HTML — page structure may have changed');
-            return [];
-        }
-
-        // Extract headers from thead
-        const headers = [];
-        table.find('thead th').each((index, element) => {
-            headers.push($(element).text().trim());
-        });
-
-        // Parse table rows
-        const rows = [];
-        table.find('tbody tr').each((index, element) => {
-            const cells = [];
-            const cells$ = $(element).find('td');
-
-            cells$.each((cellIndex, cellElement) => {
-                cells.push($(cellElement).text().trim());
-            });
-
-            // Create object with headers as keys
-            const rowObject = {};
-            headers.forEach((header, idx) => {
-                rowObject[header] = cells[idx];
-            });
-
-            // Extract stationId from the href in the second column (index 1)
-            const secondColLink = cells$.eq(1).find('a');
-            if (secondColLink.length > 0) {
-                const href = secondColLink.attr('href');
-                if (href) {
-                    const stationId = href.split('/').pop();
-                    rowObject.stationId = stationId;
-                }
-            }
-
-            // Filter: only return rows where first column (Tipo) equals "Aforo"
-            if (rowObject[headers[0]] === 'Aforo') {
-                rows.push(rowObject);
-            }
-        });
-
-        return rows;
-    } catch (error) {
-        parserLog.error({ err: error }, 'Error parsing stations HTML');
+// Maps SIRCA's /gauges list to the keys the old SAIH stations table produced,
+// so API consumers and the views keep working unchanged.
+export function parseStations(data) {
+    if (!Array.isArray(data)) {
+        parserLog.warn('SIRCA gauges response is not a list — API may have changed');
         return [];
     }
+
+    return data.map(station => ({
+        Tipo: 'Aforo',
+        'Descripción': `${station.name}, ${station.code}`,
+        'Río': station.river,
+        Subcuenca: station.watershed,
+        Provincia: station.province,
+        stationId: station.id,
+    }));
 }
 
-export function parseStationDetailHTML(html) {
-    try {
-        // Load with cheerio
-        const $ = load(html);
+// Builds the list of measurement types of a station from the "metrics" of its
+// two historical endpoints: gauges (nivel, caudal, temperatura ambiente) and
+// rain-gauges (pluviometría, temperatura ambiente again).
+export function parseStationDetail(gauge, rain) {
+    const result = [];
 
-        const result = [];
+    for (const [source, data] of [['gauges', gauge], ['rain-gauges', rain]]) {
+        for (const metric of data?.metrics ?? []) {
+            const type = metric.name.toLowerCase();
+            // Temperatura ambiente is listed by both endpoints with the same tag.
+            if (result.some(item => item.type === type)) continue;
 
-        // Find all <a> tags with href matching pattern "risr/<id>/historico/<randomstring>"
-        $('a[href*="/historico/"]').each((index, element) => {
-            const href = $(element).attr('href');
-
-            // Check if href matches the expected pattern
-            if (href && href.match(/^risr\/[A-Z0-9]+\/historico\/[A-Za-z0-9]+$/)) {
-                // Get the parent <tr> element
-                const row = $(element).closest('tr');
-                if (row.length > 0) {
-                    // Get the first <td> in the row to get the variable name
-                    const variableName = row.find('td').eq(0).text().trim().toLowerCase();
-
-                    if (variableName) {
-                        // Create object with type and url
-                        result.push({
-                            type: variableName,
-                            url: baseURL + href
-                        });
-                    }
-                }
-            }
-        });
-
-        return result;
-    } catch (error) {
-        parserLog.error({ err: error }, 'Error parsing station detail HTML');
-        return [];
+            result.push({
+                type,
+                url: `${baseURL}/${source}/${data.stationId}/historical?tagName=${encodeURIComponent(metric.tagName)}`
+            });
+        }
     }
+
+    return result;
 }
 
-export function parseStationAforoTypeHTML(html) {
-    try {
-        // Load with cheerio
-        const $ = load(html);
+// Expects a historical response requested for a single tagName.
+export function parseStationAforoType(data) {
+    const points = data?.points?.[0]?.points ?? [];
 
-        // Find all script tags
-        const scripts = $('script');
+    return points
+        .filter(point => typeof point.value === 'number')
+        .map(point => {
+            // SIRCA timestamps are Unix seconds (UTC).
+            const date = dayjs.unix(point.timeStamp);
 
-        for (let i = 0; i < scripts.length; i++) {
-            const scriptContent = $(scripts[i]).html();
-
-            // Look for chartData variable declaration
-            if (scriptContent && scriptContent.includes('var chartData = [')) {
-                // Extract the chartData array using regex
-                const match = scriptContent.match(/var chartData = (\[[\s\S]*?\]);/);
-
-                if (match && match[1]) {
-                    try {
-                        // Convert JS object literal syntax to valid JSON (quote unquoted keys)
-                        const jsonString = match[1]
-                            .replace(/([{,]\s*)([a-zA-Z_$][a-zA-Z0-9_$]*)(\s*:)/g, '$1"$2"$3');
-                        const chartData = JSON.parse(jsonString);
-
-                        // Add @timestamp field to each data point
-                        const enrichedData = chartData.map(item => {
-                            // Parse date format "DD/MM/YYYY HH:mm" as Europe/Madrid timezone
-                            const madridDate = dayjs.tz(item.d, 'DD/MM/YYYY HH:mm', 'Europe/Madrid');
-
-                            return {
-                                ...item,
-                                '@timestamp': madridDate.utc().format('YYYY-MM-DDTHH:mm:ss.SSS[Z]')
-                            };
-                        });
-
-                        return enrichedData;
-                    } catch (parseError) {
-                        parserLog.error({ err: parseError }, 'Error parsing chartData');
-                        return [];
-                    }
-                }
-            }
-        }
-
-        return [];
-    } catch (error) {
-        parserLog.error({ err: error }, 'Error parsing station aforo type HTML');
-        return [];
-    }
+            return {
+                d: date.tz('Europe/Madrid').format('DD/MM/YYYY HH:mm'),
+                v: point.value,
+                '@timestamp': date.utc().format('YYYY-MM-DDTHH:mm:ss.SSS[Z]')
+            };
+        });
 }
 
 export async function getAllStationsAforo() {
     // Let NotFoundError/UpstreamTimeoutError (and any other error) propagate to the caller.
-    const response = await fetchSaih(puntosDeControlURL);
-    return parseStationsHTML(response.data);
+    const response = await fetchSirca(`${baseURL}/gauges`);
+    return parseStations(response.data);
 }
 
 export async function getStationDetail(stationId) {
     const cached = getCachedStationDetail(stationId);
     if (cached) {
-        saihLog.debug({ stationId }, 'Station detail cache hit');
+        sircaLog.debug({ stationId }, 'Station detail cache hit');
         return cached;
     }
 
-    const stationURL = `https://www.saihduero.es/risr/${stationId}`;
-    const response = await fetchSaih(stationURL);
-    const details = parseStationDetailHTML(response.data);
+    // An unknown station is a 404 on both; a gauge without rain gauge answers
+    // 200 with no metrics.
+    const [gauge, rain] = await Promise.all([
+        fetchSirca(`${baseURL}/gauges/${stationId}/historical`),
+        fetchSirca(`${baseURL}/rain-gauges/${stationId}/historical`)
+    ]);
+    const details = parseStationDetail(gauge.data, rain.data);
 
     if (details.length === 0) {
-        saihLog.debug({ url: stationURL, stationId }, 'SAIH responded but station has no historic links');
+        sircaLog.debug({ stationId }, 'SIRCA responded but station has no metrics');
         throw new NotFoundError(`Station "${stationId}" not found`);
     }
 
@@ -274,6 +193,11 @@ export async function getStationAforoType(stationId, type) {
         throw new NotFoundError(`Type "${type}" not found for station ${stationId}`);
     }
 
-    const response = await fetchSaih(typeEntry.url);
-    return parseStationAforoTypeHTML(response.data);
+    // SIRCA reads from/to as UTC dates.
+    const to = dayjs.utc();
+    const from = to.subtract(HISTORY_DAYS, 'day');
+    const response = await fetchSirca(
+        `${typeEntry.url}&period=custom&from=${from.format('YYYY-MM-DD')}&to=${to.format('YYYY-MM-DD')}`
+    );
+    return parseStationAforoType(response.data);
 }

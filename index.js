@@ -277,8 +277,8 @@ app.use((err, req, res, _next) => {
         return res.status(404).json({ error: err.message });
     }
     if (err instanceof UpstreamTimeoutError) {
-        log.warn({ err }, 'SAIH timeout');
-        return res.status(500).json({ error: 'SAIH did not respond in time' });
+        log.warn({ err }, 'SIRCA timeout');
+        return res.status(500).json({ error: 'SIRCA did not respond in time' });
     }
     log.error({ err }, 'Unhandled error');
     res.status(500).json({ error: 'Internal server error' });
