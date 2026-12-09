@@ -16,8 +16,8 @@ COPY *.js ./
 COPY views ./views
 COPY public ./public
 
-RUN addgroup -S app && adduser -S app -G app
-USER app
+# Unprivileged user that the node image already ships.
+USER node
 
 EXPOSE 3000
 

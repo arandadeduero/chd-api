@@ -19,6 +19,8 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # Usa unos 40 MB; el tope evita que una fuga se coma la memoria del servidor.
+    mem_limit: 256m
     ports:
       - "${PORT:-3000}:3000"
     environment:
