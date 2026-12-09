@@ -1,0 +1,35 @@
+helpers.js
+  s_004cf105881a33::t_988b8f6952fe3a 175-177,182
+views/graph.ejs
+  s_004cf105881a33::t_33b688f2bdb105 15
+index.js
+  s_004cf105881a33::t_988b8f6952fe3a 35,40,43-47,49,56,137
+views/station.ejs
+  s_004cf105881a33::t_33b688f2bdb105 11
+views/home.ejs
+  s_004cf105881a33::t_33b688f2bdb105 11
+views/base-style.ejs
+  s_004cf105881a33::t_33b688f2bdb105 1-93
+tests/helpers.test.js
+  s_004cf105881a33::t_08638f734802b6 57-58,189,211,316,348-351,353,357,359-362,369-371,374-376,378-381,384,388-390,393-394
+README.md
+  s_004cf105881a33::t_d436ae2071f54c 323,325
+views/stations.ejs
+  s_004cf105881a33::t_33b688f2bdb105 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d75908915f89ccb365f5e57e7f857b177ea4b767",
+  "prompts": {},
+  "sessions": {
+    "s_004cf105881a33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7655aa54-8431-4380-b4e9-7675e58a1984",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
