@@ -1,0 +1,48 @@
+views/graph.ejs
+  s_004cf105881a33::t_aee3e4a182eaf9 439,561
+tests/fixtures/rain-gauge-EA000-historical-pluviometria.json
+  s_004cf105881a33::t_9d1cb150221a1d 1-251
+helpers.js
+  s_004cf105881a33::t_adc9109c902aa8 10,13-16,18,21-24,29,55,69,74,76,79,84-86,89,92,97-101,105-112,115-130,133-152,157-158,164,168-174,177,196-202
+views/station.ejs
+  s_004cf105881a33::t_aee3e4a182eaf9 302
+views/home.ejs
+  s_004cf105881a33::t_aee3e4a182eaf9 243,326
+tests/fixtures/gauges.json
+  s_004cf105881a33::t_9d1cb150221a1d 1-102
+tests/helpers.test.js
+  s_004cf105881a33::t_5af751861c2073 9-11,25,31-50,52,54-56,58-59,61,63,67-73,77-79,82-86,89-95,98-100,103-104,106,108-109,112,118-120,122,125-128,130-131,134-137,139-141,175-204,207-208,218,232,247,270,278-279,282-294,303,306,314-315,318,327,339,341-342,346-347,349,358-359,365-366,373,376-382,429-440,442,445,449,456,459,463,476,479,481,489,492,494,500-514
+tests/fixtures/gauge-EA000-historical-temperatura.json
+  s_004cf105881a33::t_9d1cb150221a1d 1-254
+tests/fixtures/rain-gauge-EA013-historical-empty.json
+  s_004cf105881a33::t_366e260589c3f0 1-22
+README.md
+  s_004cf105881a33::t_aee3e4a182eaf9 3,7,9,13,16,71,73,168-171,181,193,197,206,211,218-220,223-225,232,245,267,279,282-287,294,296,298,300,302,304,320,323,325
+  s_004cf105881a33::t_bac5503c4700f5 24-25
+index.js
+  s_004cf105881a33::t_45948605887f45 280-281
+openapi.js
+  s_004cf105881a33::t_aee3e4a182eaf9 37,87-90,98,118-123,132,140,152-153,163,177
+logger.js
+  s_004cf105881a33::t_aee3e4a182eaf9 6
+views/stations.ejs
+  s_004cf105881a33::t_aee3e4a182eaf9 242
+tests/fixtures/gauge-EA013-historical-nivel.json
+  s_004cf105881a33::t_9d1cb150221a1d 1-249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6670497962c09fd397eda6898399b939d1d7d7cf",
+  "prompts": {},
+  "sessions": {
+    "s_004cf105881a33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7655aa54-8431-4380-b4e9-7675e58a1984",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
