@@ -106,14 +106,18 @@ export function parseStations(data) {
         Subcuenca: station.watershed,
         Provincia: station.province,
         stationId: station.id,
+        // none | yellow | orange | red
+        alertLevel: station.alertLevel,
     }));
 }
 
 // Builds the list of measurement types of a station from the "metrics" of its
 // two historical endpoints: gauges (nivel, caudal, temperatura ambiente) and
-// rain-gauges (pluviometría, temperatura ambiente again).
-export function parseStationDetail(gauge, rain) {
+// rain-gauges (pluviometría, temperatura ambiente again). The warning
+// thresholds come from the station record (/gauges/:id), keyed by tagName.
+export function parseStationDetail(gauge, rain, station) {
     const result = [];
+    const thresholds = new Map((station?.realtimeData ?? []).map(item => [item.id, item.thresholds]));
 
     for (const [source, data] of [['gauges', gauge], ['rain-gauges', rain]]) {
         for (const metric of data?.metrics ?? []) {
@@ -121,9 +125,15 @@ export function parseStationDetail(gauge, rain) {
             // Temperatura ambiente is listed by both endpoints with the same tag.
             if (result.some(item => item.type === type)) continue;
 
+            // Metrics without warning levels (e.g. temperatura) come with nulls.
+            const levels = thresholds.get(metric.tagName);
+
             result.push({
                 type,
-                url: `${baseURL}/${source}/${encodeURIComponent(data.stationId)}/historical?tagName=${encodeURIComponent(metric.tagName)}`
+                url: `${baseURL}/${source}/${encodeURIComponent(data.stationId)}/historical?tagName=${encodeURIComponent(metric.tagName)}`,
+                thresholds: levels?.warning1 != null
+                    ? { yellow: levels.warning1, orange: levels.warning2, red: levels.warning3 }
+                    : null
             });
         }
     }
@@ -172,13 +182,14 @@ export async function getStationDetail(stationId) {
         return cached;
     }
 
-    // An unknown station is a 404 on both; a gauge without rain gauge answers
-    // 200 with no metrics.
-    const [gauge, rain] = await Promise.all([
+    // An unknown station is a 404 on all three; a gauge without rain gauge
+    // answers 200 with no metrics.
+    const [gauge, rain, station] = await Promise.all([
         fetchSirca(`${baseURL}/gauges/${stationId}/historical`),
-        fetchSirca(`${baseURL}/rain-gauges/${stationId}/historical`)
+        fetchSirca(`${baseURL}/rain-gauges/${stationId}/historical`),
+        fetchSirca(`${baseURL}/gauges/${stationId}`)
     ]);
-    const details = parseStationDetail(gauge, rain);
+    const details = parseStationDetail(gauge, rain, station);
 
     if (details.length === 0) {
         sircaLog.debug({ stationId }, 'SIRCA responded but station has no metrics');

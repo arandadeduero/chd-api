@@ -1,0 +1,141 @@
+{
+ "id": "EA000",
+ "code": "2000",
+ "name": "Vinuesa, 2000",
+ "description": "Revinuesa en Vinuesa",
+ "geographicData": {
+  "river": "Revinuesa",
+  "location": "Vinuesa",
+  "province": "Soria",
+  "coordinates": {
+   "x": 520102,
+   "y": 4639952,
+   "utmZone": 30,
+   "latitude": 0,
+   "longitude": 0,
+   "altitude": 1090
+  }
+ },
+ "stationData": {
+  "damType": null,
+  "remoteType": "Vertedero con sección aguas bajas",
+  "instrumentType": "Flotador y limnígrafo",
+  "energySupply": "Eléctrica",
+  "watershed": "106.9",
+  "intake": "Alto Duero",
+  "cuencaVertiente": {
+   "value": null,
+   "units": "km2"
+  },
+  "catchmentArea": {
+   "value": null,
+   "units": "km2"
+  }
+ },
+ "realtimeData": [
+  {
+   "id": "EA000_EANI01",
+   "name": "Nivel",
+   "value": 0.2,
+   "units": "m",
+   "trend": "",
+   "datetime": "2026-12-09T03:22:07.000Z",
+   "status": null,
+   "thresholds": {
+    "warning1": 0.75,
+    "warning2": 0.95,
+    "warning3": 1.05
+   }
+  },
+  {
+   "id": "EA000_EAQU01",
+   "name": "Caudal",
+   "value": 1,
+   "units": "m³/s",
+   "trend": "s",
+   "datetime": "2026-12-09T03:22:07.000Z",
+   "status": null,
+   "thresholds": {
+    "warning1": 23,
+    "warning2": 36,
+    "warning3": 44
+   }
+  },
+  {
+   "id": "EA000_EATE01",
+   "name": "Temperatura ambiente",
+   "value": 0,
+   "units": "ºC",
+   "trend": "b",
+   "datetime": "2026-12-09T03:22:07.000Z",
+   "status": null,
+   "thresholds": {
+    "warning1": null,
+    "warning2": null,
+    "warning3": null
+   }
+  }
+ ],
+ "realtimeData2": [
+  {
+   "id": "EA000_ECPL01",
+   "name": "Pluviometría",
+   "value": 0,
+   "units": "l/m2",
+   "status": null,
+   "datetime": "1796787127"
+  }
+ ],
+ "statisticalData": [
+  {
+   "id": "EA000_EANI01",
+   "name": "Nivel",
+   "units": "m",
+   "avgPrevDay": 0.21,
+   "minMonth": 0.2,
+   "maxMonth": 0.29,
+   "minYear": 0,
+   "maxYear": 0.82,
+   "avgPrevYear": 0.3,
+   "avgCurrMonth": 0.24
+  },
+  {
+   "id": "EA000_EAQU01",
+   "name": "Caudal",
+   "units": "m³/s",
+   "avgPrevDay": 1.12,
+   "minMonth": 1,
+   "maxMonth": 2.32,
+   "minYear": 0.02,
+   "maxYear": 27.54,
+   "avgPrevYear": 2.47,
+   "avgCurrMonth": 1.48
+  },
+  {
+   "id": "EA000_EATE01",
+   "name": "Temperatura ambiente",
+   "units": "ºC",
+   "avgPrevDay": -1.8,
+   "minMonth": -3.7,
+   "maxMonth": 16.5,
+   "minYear": -12.2,
+   "maxYear": 23.2,
+   "avgPrevYear": 1.5,
+   "avgCurrMonth": 3.29
+  }
+ ],
+ "statisticalData2": [
+  {
+   "id": "EA000_ECPL01",
+   "name": "Pluviometría",
+   "units": "l/m2",
+   "accCurrDay": 0,
+   "accPrevDay": 0.1,
+   "accCurrMonth": 0.6,
+   "accPrevMonth": 193,
+   "accCurrYear": 272.3,
+   "accLast12Hours": null,
+   "accLast24Hours": null
+  }
+ ]
+}

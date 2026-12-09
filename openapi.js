@@ -89,6 +89,11 @@ export const openapiSpec = {
                                             Subcuenca: { type: 'string', example: 'Duero' },
                                             Provincia: { type: 'string', example: 'Burgos' },
                                             stationId: { type: 'string', example: 'EA013' },
+                                            alertLevel: {
+                                                type: 'string',
+                                                enum: ['none', 'yellow', 'orange', 'red'],
+                                                description: 'Nivel de aviso hidrológico actual de la estación, según SIRCA.',
+                                            },
                                         },
                                     },
                                 },
@@ -120,6 +125,16 @@ export const openapiSpec = {
                                                 format: 'uri',
                                                 description: 'Serie histórica en la API de SIRCA Duero.',
                                                 example: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01',
+                                            },
+                                            thresholds: {
+                                                type: 'object',
+                                                nullable: true,
+                                                description: 'Umbrales de aviso amarillo, naranja y rojo, en la unidad de la medición. `null` si no tiene (p. ej. temperatura).',
+                                                properties: {
+                                                    yellow: { type: 'number', example: 3.7 },
+                                                    orange: { type: 'number', example: 4.4 },
+                                                    red: { type: 'number', example: 5.35 },
+                                                },
                                             },
                                         },
                                     },

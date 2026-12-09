@@ -35,6 +35,8 @@ const gaugeEA013 = fixture('gauge-EA013-historical-nivel.json');
 const rainEA013 = fixture('rain-gauge-EA013-historical-empty.json');
 const gaugeEA000 = fixture('gauge-EA000-historical-temperatura.json');
 const rainEA000 = fixture('rain-gauge-EA000-historical-pluviometria.json');
+const stationEA013 = fixture('gauge-EA013.json');
+const stationEA000 = fixture('gauge-EA000.json');
 
 // Stubs fetch, answering each request with the fixture of the first route
 // whose key is contained in the URL; anything else is an upstream 404.
@@ -50,9 +52,16 @@ function stubSirca(routes) {
 // What fetch rejects with when AbortSignal.timeout() fires.
 const timeoutError = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError');
 
-// EA013 has no rain gauge; EA000 shares its site with one.
-const EA013_ROUTES = { '/api/gauges/EA013/': gaugeEA013, '/api/rain-gauges/EA013/': rainEA013 };
-const EA000_ROUTES = { '/api/gauges/EA000/': gaugeEA000, '/api/rain-gauges/EA000/': rainEA000 };
+// The three requests of a station detail. Historical goes first so the
+// station record key does not match its URL. EA013 has no rain gauge; EA000
+// shares its site with one.
+const stationRoutes = (id, gauge, rain, station) => ({
+    [`/api/gauges/${id}/historical`]: gauge,
+    [`/api/rain-gauges/${id}/`]: rain,
+    [`/api/gauges/${id}`]: station
+});
+const EA013_ROUTES = stationRoutes('EA013', gaugeEA013, rainEA013, stationEA013);
+const EA000_ROUTES = stationRoutes('EA000', gaugeEA000, rainEA000, stationEA000);
 
 test('parseStations maps SIRCA gauges to the station list shape', (t) => {
     const result = parseStations(gauges);
@@ -69,7 +78,8 @@ test('parseStations maps SIRCA gauges to the station list shape', (t) => {
         'Río': 'Duero',
         Subcuenca: 'Duero',
         Provincia: 'Burgos',
-        stationId: 'EA013'
+        stationId: 'EA013',
+        alertLevel: 'none'
     });
 });
 
@@ -78,19 +88,36 @@ test('parseStations returns empty array when the response is not a list', (t) =>
     t.deepEqual(parseStations({ error: 'nope' }), []);
 });
 
-test('parseStationDetail returns one entry per metric with its historical URL', (t) => {
-    t.deepEqual(parseStationDetail(gaugeEA013, rainEA013), [
-        { type: 'nivel', url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01' },
-        { type: 'caudal', url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EAQU01' }
+test('parseStationDetail returns one entry per metric with its historical URL and warning thresholds', (t) => {
+    t.deepEqual(parseStationDetail(gaugeEA013, rainEA013, stationEA013), [
+        {
+            type: 'nivel',
+            url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01',
+            thresholds: { yellow: 3.7, orange: 4.4, red: 5.35 }
+        },
+        {
+            type: 'caudal',
+            url: 'https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EAQU01',
+            thresholds: { yellow: 129.58, orange: 167.04, red: 219.75 }
+        }
     ]);
 });
 
 test('parseStationDetail adds rain gauge metrics without duplicating temperatura', (t) => {
-    t.deepEqual(parseStationDetail(gaugeEA000, rainEA000), [
-        { type: 'nivel', url: 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EANI01' },
-        { type: 'caudal', url: 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EAQU01' },
-        { type: 'temperatura ambiente', url: 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EATE01' },
-        { type: 'pluviometría', url: 'https://sirca.chduero.es/api/rain-gauges/EA000/historical?tagName=EA000_ECPL01' }
+    const result = parseStationDetail(gaugeEA000, rainEA000, stationEA000);
+
+    t.deepEqual(result.map((item) => [item.type, item.url]), [
+        ['nivel', 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EANI01'],
+        ['caudal', 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EAQU01'],
+        ['temperatura ambiente', 'https://sirca.chduero.es/api/gauges/EA000/historical?tagName=EA000_EATE01'],
+        ['pluviometría', 'https://sirca.chduero.es/api/rain-gauges/EA000/historical?tagName=EA000_ECPL01']
+    ]);
+    // Temperatura comes with null levels and pluviometría has no record at all.
+    t.deepEqual(result.map((item) => item.thresholds), [
+        { yellow: 0.75, orange: 0.95, red: 1.05 },
+        { yellow: 23, orange: 36, red: 44 },
+        null,
+        null
     ]);
 });
 
@@ -277,7 +304,7 @@ test.serial('getStationDetail throws NotFoundError when SIRCA answers 404', asyn
 });
 
 test.serial('getStationDetail throws NotFoundError when station has no metrics', async (t) => {
-    const stub = stubSirca({ '/api/gauges/ZZ999/': rainEA013, '/api/rain-gauges/ZZ999/': rainEA013 });
+    const stub = stubSirca(stationRoutes('ZZ999', rainEA013, rainEA013, {}));
 
     try {
         const err = await t.throwsAsync(() => getStationDetail('ZZ999'));
@@ -336,7 +363,7 @@ test.serial('getStationDetail does not cache a NotFoundError result', async (t) 
         stub = stubSirca(EA013_ROUTES);
         const details = await getStationDetail('EA013');
         t.is(details.length, 2);
-        t.is(stub.callCount, 2);
+        t.is(stub.callCount, 3);
     } finally {
         stub.restore();
     }
@@ -351,8 +378,8 @@ test.serial('getStationDetail only fetches the station metrics once for repeated
         const first = await getStationDetail('EA013');
         const second = await getStationDetail('EA013');
         t.deepEqual(first, second);
-        // One request to gauges + one to rain-gauges, both from the first call.
-        t.is(stub.callCount, 2);
+        // Historical of gauges and rain-gauges + station record, all from the first call.
+        t.is(stub.callCount, 3);
     } finally {
         stub.restore();
     }
@@ -366,8 +393,8 @@ test.serial('getStationAforoType reuses the cached station detail across types',
         // index.js's TYPE_SLUG_MAP), not the URL slug.
         await getStationAforoType('EA000', 'temperatura ambiente');
         await getStationAforoType('EA000', 'pluviometría');
-        // 2 for the detail (not repeated) + 1 per series.
-        t.is(stub.callCount, 4);
+        // 3 for the detail (not repeated) + 1 per series.
+        t.is(stub.callCount, 5);
         t.true(stub.lastCall.args[0].includes('/api/rain-gauges/EA000/historical?tagName=EA000_ECPL01'));
     } finally {
         stub.restore();
@@ -440,6 +467,7 @@ test.serial('GET /station/aforo/:id returns the measurement types of a station',
         const res = await request(app).get('/station/aforo/EA013');
         t.is(res.status, 200);
         t.deepEqual(res.body.map((item) => item.type), ['nivel', 'caudal']);
+        t.deepEqual(res.body[0].thresholds, { yellow: 3.7, orange: 4.4, red: 5.35 });
     } finally {
         stub.restore();
     }
@@ -479,7 +507,7 @@ test('GET /station/aforo/:id/:type rejects names inherited from Object.prototype
 });
 
 test.serial('concurrent requests for the same station share one call to SIRCA, whatever the case of the id', async (t) => {
-    const stub = stubSirca({ '/api/gauges/EA002/': gaugeEA013, '/api/rain-gauges/EA002/': rainEA013 });
+    const stub = stubSirca(stationRoutes('EA002', gaugeEA013, rainEA013, stationEA013));
 
     try {
         const [upper, lower] = await Promise.all([
@@ -488,8 +516,8 @@ test.serial('concurrent requests for the same station share one call to SIRCA, w
         ]);
         t.is(upper.status, 200);
         t.deepEqual(lower.body, upper.body);
-        // One request to gauges + one to rain-gauges, not two of each.
-        t.is(stub.callCount, 2);
+        // The three requests of one detail, not six.
+        t.is(stub.callCount, 3);
         t.true(stub.firstCall.args[0].includes('/EA002/'));
     } finally {
         stub.restore();

@@ -160,7 +160,7 @@ Devuelve el estado del servidor y el tiempo de actividad.
 
 ### GET /station/aforo/all
 
-Devuelve todas las estaciones de tipo "Aforo" disponibles.
+Devuelve todas las estaciones de tipo "Aforo" disponibles. `alertLevel` es el nivel de aviso actual según SIRCA: `none`, `yellow`, `orange` o `red`.
 
 **Respuesta:**
 
@@ -172,7 +172,8 @@ Devuelve todas las estaciones de tipo "Aforo" disponibles.
     "Río": "Duero",
     "Subcuenca": "Duero",
     "Provincia": "Burgos",
-    "stationId": "EA013"
+    "stationId": "EA013",
+    "alertLevel": "none"
   }
 ]
 ```
@@ -181,7 +182,7 @@ Devuelve todas las estaciones de tipo "Aforo" disponibles.
 
 ### GET /station/aforo/:id
 
-Devuelve los tipos de medición disponibles para una estación específica. `url` apunta a la serie histórica en la API de SIRCA Duero.
+Devuelve los tipos de medición disponibles para una estación específica. `url` apunta a la serie histórica en la API de SIRCA Duero. `thresholds` son los umbrales de aviso amarillo, naranja y rojo en la unidad de la medición (`null` si no tiene, p. ej. temperatura).
 
 **Parámetros:**
 
@@ -193,11 +194,13 @@ Devuelve los tipos de medición disponibles para una estación específica. `url
 [
   {
     "type": "nivel",
-    "url": "https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01"
+    "url": "https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EANI01",
+    "thresholds": { "yellow": 3.7, "orange": 4.4, "red": 5.35 }
   },
   {
     "type": "caudal",
-    "url": "https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EAQU01"
+    "url": "https://sirca.chduero.es/api/gauges/EA013/historical?tagName=EA013_EAQU01",
+    "thresholds": { "yellow": 129.58, "orange": 167.04, "red": 219.75 }
   }
 ]
 ```
@@ -285,6 +288,8 @@ chd-api/
 │   ├── helpers.test.js          # Suite de tests
 │   └── fixtures/                # Respuestas JSON reales de SIRCA (recortadas)
 │       ├── gauges.json
+│       ├── gauge-EA013.json
+│       ├── gauge-EA000.json
 │       ├── gauge-EA013-historical-nivel.json
 │       ├── gauge-EA000-historical-temperatura.json
 │       ├── rain-gauge-EA000-historical-pluviometria.json

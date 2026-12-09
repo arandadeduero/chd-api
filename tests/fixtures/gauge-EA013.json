@@ -1,0 +1,93 @@
+{
+ "id": "EA013",
+ "code": "2013",
+ "name": "Aranda de Duero, 2013",
+ "description": "Duero en Aranda de Duero",
+ "geographicData": {
+  "river": "Duero",
+  "location": "Aranda de Duero",
+  "province": "Burgos",
+  "coordinates": {
+   "x": 443331,
+   "y": 4611587,
+   "utmZone": 30,
+   "latitude": 0,
+   "longitude": 0,
+   "altitude": 790
+  }
+ },
+ "stationData": {
+  "damType": null,
+  "remoteType": "Sección natural",
+  "instrumentType": "Sonda",
+  "energySupply": "Solar",
+  "watershed": "7456.7",
+  "intake": "Duero",
+  "cuencaVertiente": {
+   "value": null,
+   "units": "km2"
+  },
+  "catchmentArea": {
+   "value": null,
+   "units": "km2"
+  }
+ },
+ "realtimeData": [
+  {
+   "id": "EA013_EANI01",
+   "name": "Nivel",
+   "value": 1.22,
+   "units": "m",
+   "trend": "",
+   "datetime": "2026-12-09T03:00:00.000Z",
+   "status": null,
+   "thresholds": {
+    "warning1": 3.7,
+    "warning2": 4.4,
+    "warning3": 5.35
+   }
+  },
+  {
+   "id": "EA013_EAQU01",
+   "name": "Caudal",
+   "value": 12.21,
+   "units": "m³/s",
+   "trend": "",
+   "datetime": "2026-12-09T03:00:00.000Z",
+   "status": null,
+   "thresholds": {
+    "warning1": 129.58,
+    "warning2": 167.04,
+    "warning3": 219.75
+   }
+  }
+ ],
+ "realtimeData2": [],
+ "statisticalData": [
+  {
+   "id": "EA013_EANI01",
+   "name": "Nivel",
+   "units": "m",
+   "avgPrevDay": 1.21,
+   "minMonth": 1.14,
+   "maxMonth": 1.32,
+   "minYear": 1,
+   "maxYear": 2.16,
+   "avgPrevYear": 1.14,
+   "avgCurrMonth": 1.23
+  },
+  {
+   "id": "EA013_EAQU01",
+   "name": "Caudal",
+   "units": "m³/s",
+   "avgPrevDay": 11.9,
+   "minMonth": 9.4,
+   "maxMonth": 16.34,
+   "minYear": 4.53,
+   "maxYear": 52.66,
+   "avgPrevYear": 9.25,
+   "avgCurrMonth": 12.76
+  }
+ ],
+ "statisticalData2": []
+}
