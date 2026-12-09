@@ -1,0 +1,23 @@
+.github/workflows/ci.yml
+  s_54affd25330eb0::t_9b06a63be619c6 7-8,12,51-98
+docker-compose.example.yml
+  s_54affd25330eb0::t_9b06a63be619c6 22-23
+Dockerfile
+  s_54affd25330eb0::t_9b06a63be619c6 19-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "922f4e5f134150d5c13c88b4e71731881bc449a5",
+  "prompts": {},
+  "sessions": {
+    "s_54affd25330eb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18baa085-41dd-4b8d-b538-ce93222cfcf2",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Guillermo López <willyaranda@gmail.com>"
+    }
+  }
+}
